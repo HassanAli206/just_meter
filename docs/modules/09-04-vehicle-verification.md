@@ -1,5 +1,7 @@
 # 9.4 Vehicle Verification Engine
 
+> **Original scope target: 9.4 Vehicle Verification.** Scope v2 remains a proposal pending supervisor and FYP committee review. Appearance mismatch is a review cue, never an automatic fraud or identity finding.
+
 ## Implemented flow
 
 When a new government sighting is saved, the system records a verification snapshot linked to its vehicle and sighting IDs. It copies registered type, make, model and color only when an associated VIMS export existed by capture time. A later export is not used to judge an older observation. The YOLO vehicle label is the only automatic observed attribute. It compares the four supported coarse classes (car, bus, truck, motorcycle); unsupported or missing labels yield `UNKNOWN`, not a mismatch.

@@ -1,5 +1,7 @@
 # Module 9.16: Reports and audit
 
+> **Original scope target: 9.16 Reporting and Audit.** Scope v2 remains a proposal pending supervisor and FYP committee review. This guide describes current reporting and audit capabilities and known limitations.
+
 Implemented with the first access-control phase on 10 October 2026.
 
 ## Reports
@@ -80,7 +82,7 @@ are sent. Browser visual testing is not part of the automated suite.
 
 ## Remaining work
 
-Scheduled delivery, external audit retention, a durable notification outbox, recipient
-acknowledgments, trip utilization and mixed-department case reassignment remain separate
-work. Request access logging follows the response; it is not atomic with every
+Scheduled report delivery, external audit retention, external recipient receipt
+confirmation, trip utilization and mixed-department case reassignment remain separate
+work. The [supervisory alert outbox](automated-supervisory-alerts.md) now records provider outcomes and internal officer acknowledgment. Request access logging follows the response; it is not atomic with every
 configuration file or external-provider action.

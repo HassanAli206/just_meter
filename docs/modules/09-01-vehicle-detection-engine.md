@@ -1,8 +1,10 @@
 # Module 9.1 — Vehicle Detection Engine
 
+> **Original scope target: 9.1 Vehicle Detection Engine.** Scope v2 remains a proposal pending supervisor and FYP committee review. This guide records the current prototype, limits, and implementation status for the original module.
+
 ## Status
 
-**Substantial implementation: 80% of the full scope.** See [current status](implementation-status.md) and [study guide](../fyp-implementation-study-guide.md).
+**Historical estimate:** 80% under the original 18-module rubric. See [current original-scope status](implementation-status.md); this estimate is not a current validation result.
 
 The implementation supports live laptop frames, mobile-camera frames, and sampled recorded-video analysis. It detects supported vehicle classes with YOLO11 and creates persistent frame-level detection events.
 
@@ -236,3 +238,46 @@ docker compose run --rm --no-deps frontend npm run build
   on the camera line and tracker stability; they have not been validated against
   physical vehicle counts. See [Module 9.2](09-02-vehicle-tracking.md).
 - Plate recognition behavior is documented separately under Module 9.3.
+
+
+## Observation provenance increment (19 November 2026)
+
+Live and recorded input now share plate recognition and evidence creation. A sampled frame containing vehicles is archived even when OCR produces no plate. Video uploads are limited to 100 MiB, remain manual/test input, and never create government sightings, compliance violations, risk tasks, or challan drafts through plate acceptance.
+
+The additive fields live in existing JSON payloads; no schema migration or historical backfill is required. `timestamp` and SQL tracking times retain their legacy processing-time meaning for compatibility. They must not be interpreted as verified capture time. New fields are:
+
+| Field | Meaning |
+|---|---|
+| `captured_at` | Nullable declared recording start plus decoder presentation offset; never inferred from upload time |
+| `received_at` | Server receipt/ingestion time |
+| `processed_at` | Server processing time |
+| `time_trust` | `UNKNOWN`, `DECLARED`, or live `SERVER_RECEIPT_ESTIMATE` |
+| `source_trust` | `USER_SUBMITTED`; caller camera IDs are claims |
+| `frame_offset_ms` | Decoder presentation timestamp, absent if unavailable or invalid |
+| `time_basis` | Describes whether the time is a receipt estimate or declared start plus PTS |
+| `source_digest` | SHA-256 of uploaded video bytes, for identifying repeated source material |
+
+`POST /api/camera/analyze-video` accepts optional `recording_start`, for example `2026-11-01T10:00:00+05:00`. Invalid, timezone-free, and future starts are rejected. Missing, invalid, or non-increasing decoder timestamps leave the corresponding frame capture time unknown. Declared times remain unverified even after a human accepts the plate. There is no trusted-device enrollment or capture-time approval endpoint in this increment. Existing live compliance retains its prototype server-time behavior, explicitly labelled as an estimate.
+
+Repeated uploads can create separate review records/tracks but cannot create extra business cases or sanctions. Source hashes allow operators to identify repeats; durable transport idempotency and passage grouping across uploads remain future work. Context images without an identity stay administrator-visible under the existing access controls. Evidence integrity checks do not prove source authenticity.
+
+### Labelled-clip baseline procedure
+
+Use an approved clip with independently counted passages and exact plate labels. Record camera, duration, resolution, lighting, plate size/angle, glare, occlusion, and model versions. Analyze with fixed sampling settings. For each physical passage, record whether detected, whether linked to the correct plate, exact OCR result, unreadable status, and reviewer correction. Report detected/total passages, exact reads/eligible passages, wrong associations/accepted associations, and reviews/observations; report repeated frames separately. Repeat with the same clip at a different processing time and verify unchanged declared capture times and no enforcement records. Include an unreadable-plate clip and confirm context evidence opens. Record actual results before making accuracy claims.
+
+No approved labelled real footage was supplied for this increment, so operational accuracy, clock trust, and institutional acceptance remain pending.
+
+
+## Camera registration and replay control (19 November 2026)
+
+This increment supersedes the earlier repeated-upload limitation above. Before any live or recorded ingestion, an administrator must register the camera from **Live Camera > Camera registration**, selecting its department, area, location, coordinates, direction, and permitted administrator emails. Existing camera IDs are not automatically trusted or registered. Both `/camera/frame` and `/api/camera/analyze` enforce the same admission rule. The existing administrator-only raw-camera restriction is retained. Inactive/unregistered cameras and accounts outside the permitted list receive 403; conflicting area claims receive 422. Live location comes from the registration. Registration revisions are saved in observation/evidence provenance and changes are audited. This controls submitting accounts, not physical device authenticity or clock quality.
+
+`GET /api/camera-registry` and `PUT /api/camera-registry/{camera_id}` are administrator-only. Writes require `expected_revision` (0 for creation), and stale edits return 409. Users must be existing active administrators; the department must exist. Registration is required for the mobile scanner's camera ID too.
+
+Migration `0011_camera_registry` adds camera registrations and a persistent video import ledger without changing historical observations. Video bytes are hashed before inference. Identical bytes and identical camera/recording/sampling settings return the saved response with `replayed: true`, without new inference, tracks, recognitions, or evidence. A filename change does not bypass this rule. Conflicting settings/camera revisions return 409 rather than creating another interpretation of the same video. Historical uploads from before this migration have no reliable full-video digest ledger and are not retroactively deduplicated.
+
+A processing lease admits one worker for a clip. Concurrent duplicates return 409. Each sampled frame's detection, recognition, evidence metadata, and cached result commit in one transaction. A failed request can resume saved progress; a crashed process can be retried after its 10-minute lease expires. A replacement lease fences the old worker from further writes. Cached frames are reused on restart; tracking uses a stable upload stream ID. Files written just before a database rollback can remain unreferenced on disk; they are not exposed as extra review records. Re-encoded or edited video bytes are a different source and require future passage-level duplicate detection.
+
+All recorded observations remain review-only, including registered sources, declared recording times, and accepted plate identity. Camera registration grants no new enforcement authority. Source replay controls here cover recorded videos; live transport sequence/boot-ID deduplication remains separate future work.
+
+Manual workflow: register a test camera with your administrator email, use the matching area, upload a short approved clip, inspect its context/crops under Evidence, and accept/correct its plate under ANPR Review. Confirm the decision still says capture time/source requires verification. Upload the same bytes with unchanged settings and verify the page says previously processed, with identical event IDs and no new review records. Disable the camera and verify further uploads are rejected. Use the labelled-clip procedure above for actual tracking/OCR measurements; synthetic regression results do not establish model accuracy.

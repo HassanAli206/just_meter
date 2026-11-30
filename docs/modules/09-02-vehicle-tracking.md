@@ -1,5 +1,7 @@
 # Module 9.2: Vehicle tracking
 
+> **Original scope target: 9.2 Vehicle Tracking.** Scope v2 remains a proposal pending supervisor and FYP committee review. Track IDs describe one camera/video session; they are not cross-camera vehicle identities or continuous routes.
+
 Implemented as a per-camera tracking foundation on 10 October 2026.
 
 ## What works

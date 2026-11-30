@@ -1,8 +1,10 @@
 # Module 9.3 — ANPR Engine
 
+> **Original scope target: 9.3 ANPR Engine.** Scope v2 remains a proposal pending supervisor and FYP committee review. A registry match cannot force uncertain OCR into a vehicle identity; raw candidates, quality and source/capture time remain relevant review context.
+
 ## Status
 
-**Substantial implementation: 80% of the full scope.** See [current status](implementation-status.md) and [study guide](../fyp-implementation-study-guide.md).
+**Historical estimate:** 80% under the original 18-module rubric. See [current original-scope status](implementation-status.md); this estimate is not a current validation result.
 
 The module localizes plates, performs OCR, preserves raw results, normalizes and validates plate text, creates correction suggestions, archives plate crops, and routes uncertain results through a human review workflow.
 
@@ -33,7 +35,7 @@ Camera frame
   → accepted automatically OR queued for manual review
 ```
 
-A recognition is automatically accepted only when its confidence meets the configured threshold and its normalized text already matches the prototype plate format. Uncertain values stay out of enforcement until an officer accepts a corrected plate. On acceptance, the backend reloads the original archived frame and capture metadata, runs the compliance and risk engines at the original capture time, saves the resulting sighting, and updates the existing evidence record with any violation/challan link. Rejected readings remain excluded.
+A recognition is automatically accepted only when its confidence meets the configured threshold and its normalized text already matches the prototype plate format. Uncertain values remain in identity review. Officer acceptance can run generic compliance/risk processing and link a sighting to case infrastructure; this does not identify the person in possession or replace case review.
 
 ## Recognition statuses
 

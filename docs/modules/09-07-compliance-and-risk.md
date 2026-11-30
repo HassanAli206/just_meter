@@ -1,12 +1,14 @@
 # Compliance Decisions and Violation Risk
 
+> **Original scope targets: 9.7 Compliance Monitoring and 9.10 Risk Assessment.** Scope v2 remains a proposal pending supervisor and FYP committee review. Configured checks and risk outputs are prototype results; validate policy rules and their limits before treating them as official determinations.
+
 Updated 11 October 2026.
 
 ## Status
 
-**9.7 remains partial (70% in the implementation tracker).** Area, duty-hours, polygon, approved-route date and capture-time assignment/duty checks produce explainable decisions. Missing route approval or unverified context leads to manual review. Outside-date observations fail only when an administrator explicitly enables route date enforcement. Observed-officer context, automatic destination matching and vehicle integrity checks remain outstanding.
+The 9.7 **70%** figure is a historical estimate under the original scope. Area, duty-hours, polygon, route-date and capture-time assignment/duty checks are generic prototype rules; validate applicable policy and exceptions before operational use.
 
-**9.10 has substantial prototype coverage (90% in the implementation tracker).** Versioned configurable policies, bounded recurrence windows, severity/history/context contributions, overlapping-route suppression, saved explanations and officer review routing are implemented. Assignment context is maintained on the registry; authoritative assignment/VIMS context and additional compliance inputs remain dependencies.
+The 9.10 **90%** figure is a historical estimate under the original scope. Existing versioned risk policies and recurrence factors are internal review-priority foundations only; sighting recurrence alone should not be treated as proof or penalty authority.
 
 See [Database and risk assessment](../database-and-risk.md) for policy fields, scoring, review tasks, container commands and limitations.
 

@@ -157,7 +157,7 @@ export const EvidencePage: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <div className="min-w-0 bg-slate-950/60 rounded-lg p-2"><span className="text-slate-500">Camera</span><div className="text-slate-200 mt-1 break-words">{record.camera_id} · {record.camera_area}</div></div>
-                    <div className="min-w-0 bg-slate-950/60 rounded-lg p-2"><span className="text-slate-500">Captured</span><div className="text-slate-200 mt-1 break-words">{new Date(record.timestamp).toLocaleString()}</div></div>
+                    <div className="min-w-0 bg-slate-950/60 rounded-lg p-2"><span className="text-slate-500">Captured</span><div className="text-slate-200 mt-1 break-words">{record.captured_at ? new Date(record.captured_at).toLocaleString() : "Unknown (legacy timestamp is not verified capture time)"} ? {record.time_trust || "UNKNOWN"} ? {record.source_type || "Legacy source"}</div></div>
                     <div className="min-w-0 bg-slate-950/60 rounded-lg p-2"><span className="text-slate-500">OCR confidence</span><div className="text-slate-200 mt-1">{(Number(record.ocr_confidence) * 100).toFixed(1)}%</div></div>
                     <div className="min-w-0 bg-slate-950/60 rounded-lg p-2"><span className="text-slate-500">Files</span><div className="text-slate-200 mt-1 break-words">{formatBytes(record.full_image_size)} + {formatBytes(record.plate_crop_size)}</div></div>
                     <div className="min-w-0 bg-slate-950/60 rounded-lg p-2"><span className="text-slate-500">Vehicle / department</span><div className="text-slate-200 mt-1 break-words">{record.vehicle_type || 'Unknown'} · {record.department || 'Unknown'}</div></div>

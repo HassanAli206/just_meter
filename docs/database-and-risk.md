@@ -1,5 +1,7 @@
 # PostgreSQL migration and risk assessment
 
+> **Active scope:** The original 18-module scope remains the target; Scope v2 is pending supervisor and FYP committee review. Existing vehicle, sighting, compliance, risk, and challan records support the active prototype. Risk scores are review prioritization, not proof of misuse or penalty eligibility. The prototype's count threshold and fine formula are assumptions, not rules stated by the original scope or approved institutional policy.
+
 Implemented on 6 October 2026. The Docker application now stores operational records in PostgreSQL. CSV/JSON files are retained as legacy import sources; images remain in the existing mounted `data/snapshots/` directory.
 
 ## Docker startup
@@ -18,7 +20,7 @@ The `db` service runs PostgreSQL 16 with a named `postgres-data` volume. The bac
 
 | Tables | Responsibility |
 |---|---|
-| `departments`, `vehicles` | Unique normalized plates, department foreign keys, officer contact details, authorization areas/schedules, active registry state |
+| `departments`, `vehicles` | Unique normalized plates, department foreign keys, registry fields, active registry state |
 | `users` | Persistent demo accounts, bcrypt hashes, roles and active state |
 | `vehicle_events`, `plate_recognitions` | Capture metadata and recognition-to-frame relationships |
 | `detections`, `government_sightings` | Plate sightings, vehicle relationships, compliance decision snapshots, unique violation IDs |
@@ -27,6 +29,10 @@ The `db` service runs PostgreSQL 16 with a named `postgres-data` volume. The bac
 | `risk_policies`, `risk_assessments` | Immutable policy versions and the original assessment inputs/contributions/results |
 | `risk_tasks` | Assigned officer role, priority, recommended action and acknowledgment |
 | `audit_events` | Risk policy changes, assessments and task acknowledgments |
+| `camera_registrations`, `video_imports` | Account-scoped camera configuration and byte-identical video replay ledger; not physical device credentials or trusted clocks |
+| `source_reassessments`, `source_reassessment_reviews` | Append-only historical reassessment queue and decisions after source changes |
+| `review_incidents`, `review_incident_sightings`, `review_incident_events` | Stable linked-sighting grouping and versioned review decisions; not an approved administrative finding or sanction |
+| `supervisory_alerts`, delivery attempts | Durable internal supervisory review alert queue; distinct from M10 administrative notice/service jobs |
 | `legacy_imports`, `alembic_version` | Import counts/checksums and schema revision |
 
 ```mermaid
@@ -44,7 +50,7 @@ erDiagram
 
 Typed keys, timestamps, indexes and constraints support relationships and risk-history queries. JSON payloads preserve capture-time API snapshots and nested rule/score explanations. Older source records without matching parent IDs retain their metadata with nullable relational links; the importer does not invent missing events. Removing a registry entry deactivates it so historical vehicle references remain valid. Correcting a plate preserves the vehicle's database identity.
 
-The initial migration covers existing persistence. Migration `0002_vims` adds offline source synchronization, temporal assignments, duty-slip records and synchronization history; see [VIMS synchronization](modules/09-05-vims-synchronization.md). Migration `0003_duty_verification` adds source coverage and archived officer duty reviews; [duty verification](modules/09-09-duty-slip-verification.md) now runs at capture time. A final duty review preserves the original compliance/risk snapshot and updates the effective assessment and linked evidence transactionally. The formal challan lifecycle remains outstanding. Officer contact/risk sensitivity fields remain registry attributes. Evidence metadata remains mutable; database persistence does not establish immutable evidence history.
+Alembic migrations establish the existing prototype persistence. VIMS imports, temporal assignments, duty slips, source coverage, officer reviews, challans, department access, supervisory alerts, camera registry, source reassessment and incident grouping are represented across the migration history. These tables do not implement every workflow in the active original scope. New prototype challan drafts use the fourth-observation threshold; this behavior is not specified in the original document. Officer contact and risk sensitivity are registry attributes. Evidence metadata and review history still need custody/retention guarantees; PostgreSQL persistence alone is not immutable evidence custody.
 
 ## Legacy import
 
@@ -86,7 +92,7 @@ Historical risk values remain in their original sighting snapshots. Import does 
 
 ## Module 9.10 behavior
 
-The risk engine receives a compliance result after accepted ANPR processing. It scores confirmed violations using the saved policy, with a default 30-day window ending at capture time. Future events and events outside that window do not affect the score. Historical High/Critical cases add a separately capped severity-history contribution.
+The risk engine receives generic compliance results after accepted ANPR processing. Its versioned scores are review-prioritization signals only; do not interpret them as culpability, an approved finding, or offender profiling. Operational use requires validated policy rules, effective periods, exceptions and responsible approval. Time/source uncertainty must block dependent conclusions.
 
 Registry risk context is configurable as Standard, Sensitive or Critical in Authorized Vehicles. Missing context is displayed explicitly and adds no points. This is officer-maintained registry context, not a verified VIMS assignment. Existing history follows the stable vehicle ID when a plate is corrected.
 
@@ -99,7 +105,7 @@ Overlapping unauthorized-area, geofence and destination criteria contribute thei
 | High | 50-74 | High | Supervisory Officer |
 | Critical | 75-100 | Urgent | Supervisory Officer |
 
-The default score threshold for recommending challan review is 50. Lower scores recommend warning review. These recommendations enter a persistent internal task queue in the Violations page. They do not send external messages or issue challans. Acknowledgment records receipt by the assigned role or Administrator; it is not an approval decision. The existing count-based challan workflow remains separate and still needs the formal 9.15 review/approval lifecycle.
+The legacy score threshold of 50 and warning/challan recommendations are prototype settings, not approved notice or sanction triggers. Internal task acknowledgment records receipt, not a case decision or physical receipt. Count-derived summaries must not be treated as an independent finding or replace officer review and approval.
 
 Administrators edit weights, thresholds and history settings in the risk panel. Each update creates a policy version, checks the expected current version to prevent overwriting another edit, and writes an audit record. Existing assessment scores retain their original version and explanation. Auditors can read; only the assigned officer role or Administrator can acknowledge a task.
 

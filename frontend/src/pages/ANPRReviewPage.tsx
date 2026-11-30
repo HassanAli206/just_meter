@@ -130,6 +130,7 @@ export const ANPRReviewPage: React.FC = () => {
                   </div>
                   <p className="text-xs text-slate-400 mt-1">Confidence: {(Number(record.confidence) * 100).toFixed(1)}%</p>
                   <p className="text-xs text-slate-500 mt-1">{record.camera_id} · {record.camera_area}</p>
+                  <p className="text-xs text-amber-400">{record.source_type || "Legacy source"} / {record.time_trust || "UNKNOWN"} / {record.captured_at || "Capture time unavailable"}</p>
                   <p className="text-[10px] text-slate-600 mt-1 font-mono">{record.recognition_id}</p>
                 </div>
               </div>

@@ -31,6 +31,12 @@ class PlateDetection(BaseModel):
 
 
 class FrameResponse(BaseModel):
+    captured_at: str | None = None
+    received_at: str | None = None
+    processed_at: str | None = None
+    time_trust: str = "UNKNOWN"
+    source_trust: str = "USER_SUBMITTED"
+    time_basis: str = "UNKNOWN"
     event_id: str | None = None
     timestamp: str
     camera_id: str = "CAM-001"
@@ -53,6 +59,7 @@ class FrameResponse(BaseModel):
 
 
 class VideoAnalysisResponse(BaseModel):
+    replayed: bool = False
     source_type: str = "RECORDED_VIDEO"
     camera_id: str
     camera_area: str

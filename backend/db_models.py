@@ -270,6 +270,31 @@ class RiskTask(Base):
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class SupervisoryAlert(Base):
+    __tablename__ = "supervisory_alerts"
+    __table_args__ = (
+        CheckConstraint("attempts >= 0", name="alert_attempts_nonnegative"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("risk_tasks.id"), unique=True)
+    sighting_id: Mapped[int] = mapped_column(ForeignKey("government_sightings.id"), index=True)
+    department_id: Mapped[int] = mapped_column(ForeignKey("departments.id"), index=True)
+    recipient_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    recipient_email: Mapped[str | None] = mapped_column(String(254))
+    status: Mapped[str] = mapped_column(String(30), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    claim_token: Mapped[str | None] = mapped_column(String(64))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    acknowledged_by: Mapped[str | None] = mapped_column(String(254))
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    snapshot: Mapped[dict] = mapped_column(JSON)
+
+
 class AuditEvent(Base):
     __tablename__ = "audit_events"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -404,3 +429,80 @@ class ChallanEvent(Base):
     actor: Mapped[str] = mapped_column(String(254))
     action: Mapped[str] = mapped_column(String(40))
     details: Mapped[dict] = mapped_column(JSON)
+
+
+class ReviewIncident(Base):
+    __tablename__ = "review_incidents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reference: Mapped[str] = mapped_column(String(80), unique=True)
+    vehicle_id: Mapped[int] = mapped_column(ForeignKey("vehicles.id"), index=True)
+    department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id"), index=True)
+    status: Mapped[str] = mapped_column(String(30), index=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(String(254))
+    decision_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[str | None] = mapped_column(String(254))
+    reason: Mapped[str | None] = mapped_column(Text)
+    basis: Mapped[dict] = mapped_column(JSON)
+
+
+class ReviewIncidentSighting(Base):
+    __tablename__ = "review_incident_sightings"
+    __table_args__ = (UniqueConstraint("incident_id", "sighting_id"), UniqueConstraint("sighting_id"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("review_incidents.id"), index=True)
+    sighting_id: Mapped[int] = mapped_column(ForeignKey("government_sightings.id"), index=True)
+
+
+class ReviewIncidentEvent(Base):
+    __tablename__ = "review_incident_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("review_incidents.id"), index=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    actor: Mapped[str] = mapped_column(String(254))
+    action: Mapped[str] = mapped_column(String(40))
+    details: Mapped[dict] = mapped_column(JSON)
+
+
+class CameraRegistration(Base):
+    __tablename__ = "camera_registrations"
+    camera_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    config: Mapped[dict] = mapped_column(JSON)
+
+
+class VideoImport(Base):
+    __tablename__ = "video_imports"
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    contract: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(20))
+    token: Mapped[str] = mapped_column(String(64))
+    lease_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    frames: Mapped[dict] = mapped_column(JSON)
+    result: Mapped[dict] = mapped_column(JSON)
+
+
+class SourceReassessment(Base):
+    __tablename__ = "source_reassessments"
+    __table_args__ = (UniqueConstraint("sighting_id", "basis_digest"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sighting_id: Mapped[int] = mapped_column(ForeignKey("government_sightings.id"))
+    vehicle_id: Mapped[int] = mapped_column(ForeignKey("vehicles.id"))
+    department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id"))
+    source_id: Mapped[int] = mapped_column(ForeignKey("vims_sources.id"))
+    basis_digest: Mapped[str] = mapped_column(String(64))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    snapshot: Mapped[dict] = mapped_column(JSON)
+
+
+class SourceReassessmentReview(Base):
+    __tablename__ = "source_reassessment_reviews"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reassessment_id: Mapped[int] = mapped_column(ForeignKey("source_reassessments.id"), unique=True)
+    vehicle_id: Mapped[int] = mapped_column(ForeignKey("vehicles.id"))
+    department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id"))
+    actor: Mapped[str] = mapped_column(String(254))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decision: Mapped[str] = mapped_column(String(40))
+    notes: Mapped[str] = mapped_column(Text)

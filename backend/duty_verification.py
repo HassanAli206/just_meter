@@ -109,6 +109,8 @@ def verify_snapshot(snapshot, vehicle_external_id, observed_at, camera_area):
 
 def merge_duty(base, duty):
     result = deepcopy(base)
+    result["evaluation_version"] = "prototype-conservative-v1"
+    result["precedence"] = "Independent confirmed failures remain; unknown authorization is review, never proof of absence."
     result["base_compliance"] = deepcopy(base)
     result["duty_verification"] = deepcopy(duty)
     result["rules"] = base.get("rules", []) + duty["rules"]

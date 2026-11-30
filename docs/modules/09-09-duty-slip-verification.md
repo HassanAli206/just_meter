@@ -1,5 +1,7 @@
 # 9.9 Duty Slip Verification
 
+> **Original scope target: 9.9 Duty Slip Verification.** Scope v2 remains a proposal pending supervisor and FYP committee review. Do not assume VIMS contains duty fields; incomplete or stale exports mean insufficient information, not “no permission.”
+
 Implemented 7 October 2026. Accepted live-camera plates and manually accepted ANPR results now use imported assignments and duty slips at their original capture time. Decisions, supporting source revision, selected assignment/slip and rule explanations are persisted with the sighting and evidence.
 
 ## How to use it
@@ -7,7 +9,7 @@ Implemented 7 October 2026. Accepted live-camera plates and manually accepted AN
 1. Import your department/vehicle/driver/assignment/duty records through **VIMS**. The existing sample is a fictional format example; use an actual plate matching the application's ANPR format for camera testing (for example `AJK123`).
 2. In **VIMS → Duty verification → Confirm complete source coverage**, an Administrator selects the source revision, covered period and maximum permitted export age. Confirm only if the assignment/duty records are complete for that interval. Partial offline batches do not prove that a missing slip is a violation.
 3. Use **Check a plate and capture time** to inspect a decision without creating an observation. Times entered in the browser are converted from the browser's local timezone into offset-aware API timestamps.
-4. Accepted detections automatically run duty checks. The Spotted Vehicles modal, Evidence cards and VIMS duty observation list display the saved decision. Registered vehicles without usable source data require duty review; independent confirmed area/hour violations remain violations.
+4. Accepted detections automatically run the prototype duty checks. The Spotted Vehicles modal, Evidence cards and VIMS duty observation list display the saved result. Missing/stale source coverage requires review. Configured area/hour failures are legacy rule outputs, not approved S&GAD findings or authority for adverse action.
 5. Administrator or Supervisory Officer can resolve pending destination/purpose questions using supporting evidence and a required explanation. The final decision updates the sighting, risk assessment/task and linked evidence transactionally. The original decision is retained in `duty_reviews` and an audit event identifies the authenticated reviewer. Transport Officer and Auditor can read duty decisions but cannot submit final duty reviews.
 
 ## Decision rules
@@ -70,6 +72,28 @@ docker compose run --rm --no-deps frontend npm run build
 docker compose exec -T backend alembic check
 ```
 
-Scope assessment: 9.9 receives **80%** (lookup, validity and period checks implemented; destination and purpose/context receive partial credit because automated contextual matching and authoritative institutional integration are incomplete). The new assignment/duty contributions raise 9.7 to **50%**, with verification/integrity and full assignment/date policy still outstanding.
+Historical estimate: 9.9 received **80%** under the original 18-module rubric. This is not a current validation of institutional duty authorization; schema acceptance and applicable use exceptions remain open.
 
 Validation: **93 backend tests passed against isolated PostgreSQL**, including 19 duty tests; TypeScript/Vite build passed. Live migration/schema checks, read-only API smoke checks and frontend proxy/module delivery passed. Existing live table counts were preserved. Detector inference was stubbed in endpoint tests; no AI accuracy or browser-driven visual validation is claimed.
+
+
+## Source-change review increment (22 November 2026)
+
+Successful VIMS imports and coverage confirmations now append a source reassessment for existing observations linked to that source. A duplicate import or preview creates no extra reassessment. Original observation/evidence snapshots and issued PDF bytes are preserved. The new dashboard **Authorization source changes** panel shows the original decision, a historical recheck, and relevant later vehicle/assignment/duty changes with applicability dates, export time, and when the platform learned them.
+
+The historical recheck continues to select exports at or before the observation time. It does not silently turn a late cancellation into proof that a trip was unauthorized at capture. Later changes are presented separately for an officer to interpret. Missing original context, unconfirmed coverage, and source uncertainty remain visible. The conservative merge behavior is labelled `prototype-conservative-v1`: independently confirmed failures are retained; unknown authorization does not prove its absence. This labels existing prototype behavior and is not an institutionally approved exceptions/precedence catalogue.
+
+Administrators and same-department Supervisory Officers may record one immutable resolution with supporting reasons:
+
+- `KEEP_ORIGINAL`: retain the original conclusion after reviewing source changes. This clears this source-review hold; it does not issue a challan or restore an old approval fingerprint.
+- `REQUEST_CORRECTION`: retain the hold while the source owner supplies corrected information. Import the corrected source or reconfirm genuinely verified coverage to create a fresh reassessment. Previous requests and explanations remain in history.
+
+Transport Officers can inspect scoped reviews but cannot resolve them. Access requires capture-department scope and current vehicle ownership; transfers without matching ownership require administrator review until delegation is implemented. Source or observation changes invalidate stale submissions. The application rejects edits/deletes of reassessment snapshots and reviewer decisions; database administrators remain outside this application-level immutability guarantee.
+
+Unresolved or stale reviews block new automatic drafts using the affected history, approval, issuance, upholding, manual warnings/challan dispatch, and queued supervisory delivery. Archived case PDFs remain accessible through the case document endpoint, and rejection/cancellation remains available. After source review is cleared, an already approved draft must be reopened and independently approved again because the source-review basis participates in its fingerprint. An already issued document is preserved; explicit case cancellation/appeal is used if its conclusion must change. Source review never silently recalculates or replaces a past finding, fine, risk result, or PDF.
+
+Blocked supervisory alerts need explicit administrator retry after the source issue is resolved; clearance does not automatically send messages. The worker checks source holds both when claiming and immediately before delivery under the transaction lock.
+
+Endpoints: `GET /api/source-reassessments?pending=true&limit=50&offset=0`, `GET /api/source-reassessments/history/{sighting_id}`, and `POST /api/source-reassessments/{id}/review` with `basis_digest`, `decision`, and 20-2000 characters of evidence/reasons. Migration `0012_source_reassessment` adds two tables and leaves historical data intact. Existing sources are assessed on the next successful import/coverage confirmation; the migration does not invent retrospective reviews.
+
+Limits: source-wide coverage changes conservatively queue all linked historical sightings, so a large source may produce substantial review work. Full exception precedence, incident aggregation, legally approved sanctions, automatic retrospective application of corrections, and a real institutional connector remain separate work requiring source/policy-owner validation.

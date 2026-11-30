@@ -48,3 +48,16 @@ def authenticated_headers(store, role="Administrator", email="user@test", depart
         session.flush()
         token = create_access_token({"email": email, "name": role, "role": role, "token_version": user.token_version})
     return {"Authorization": "Bearer " + token}
+
+
+def register_test_camera(store, camera_id, email, area="Mzd. Division"):
+    from backend.camera_registry import CameraInput
+    with store._lock as session:
+        department = session.scalar(select(db_models.Department).order_by(db_models.Department.id))
+        if department is None:
+            department = db_models.Department(name="Camera test department")
+            session.add(department)
+            session.flush()
+        department_id = department.id
+    return store.register_camera(camera_id, CameraInput(department_id=department_id, camera_area=area,
+        location="Synthetic checkpoint", latitude=34, longitude=73, direction="Entrance", permitted_users=[email]))

@@ -1,5 +1,7 @@
 # 9.6 Vehicle Digital Twin
 
+> **Original scope target: 9.6 Vehicle Digital Twin.** Scope v2 remains a proposal pending supervisor and FYP committee review. This page documents the current vehicle dossier/read model and its data limitations.
+
 Implemented 8 October 2026. The Digital Twin is a live PostgreSQL read model for one registered vehicle. It joins existing records rather than maintaining a second copy of the registry. No new table, migration, model download or Docker service is required.
 
 ## What it provides
@@ -81,4 +83,4 @@ Validation on 8 October 2026: **103 PostgreSQL backend tests passed**, including
 
 ## Remaining scope limits
 
-Module estimate: **4.5/5 = 90%**. Registry, compliance, VIMS/duty aggregation and the unified updated view each receive one point. Detection aggregation retains half credit: linked sightings are included, but unknown identities and no-plate event association remain unresolved. The later [Digital Challan milestone](09-15-digital-challan.md) adds case actions to the activity timeline. The [movement trail increment](09-11-movement-intelligence.md) adds a separate sequence of linked sightings, reviewed-track crossings and confirmed camera links. Payment history, immutable history for all mutable records and institutional source validation remain outstanding. A Digital Twin does not add a machine-learning model.
+Historical estimate: **4.5/5 = 90%** under the original 18-module rubric. See [current original-scope status](implementation-status.md); the estimate is not a current validation result.

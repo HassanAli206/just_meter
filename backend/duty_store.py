@@ -5,7 +5,7 @@ from datetime import timedelta
 from sqlalchemy import func, select
 
 from .config import get_local_now
-from .db_models import AuditEvent, DutyCoverage, DutyReview, Evidence, RiskAssessment, RiskTask, Sighting, Vehicle, VimsSource, VimsSyncRun
+from .db_models import AuditEvent, DutyCoverage, DutyReview, SourceReassessment, Evidence, RiskAssessment, RiskTask, Sighting, Vehicle, VimsSource, VimsSyncRun
 from .db_records import normalized
 from .duty_verification import finish, merge_duty, moment, rule, verify_snapshot
 from .access import scoped_source_records
@@ -59,6 +59,8 @@ class DutyStore:
             coverage.confirmed_at, coverage.confirmed_by = get_local_now(), actor
             session.add(AuditEvent(occurred_at=get_local_now(), actor=actor, action="DUTY_COVERAGE_CONFIRMED",
                 entity=source.name, details=body.model_dump(mode="json")))
+            session.flush()
+            self._queue_source_reassessments(session, source.id, "COVERAGE_CONFIRMED", actor)
         return self.duty_coverage()
 
     def verify_vehicle_duty(self, plate, observed_at, camera_area):
@@ -165,6 +167,7 @@ class DutyStore:
                     task.acknowledged_by = task.acknowledged_at = None
             sighting.status = compliance["status"]
             sighting.violation_id = f"VIOL-{sighting.record_key}" if sighting.status == "VIOLATION" else None
+            self._sync_alert_for_sighting(session, sighting)
             prior = session.scalar(select(func.count()).select_from(Sighting).where(
                 Sighting.vehicle_id == sighting.vehicle_id, Sighting.status == "VIOLATION",
                 Sighting.observed_at < sighting.observed_at)) or 0
@@ -191,4 +194,7 @@ class DutyStore:
                     "after_status": sighting.status, "decision": body.model_dump(), "risk_policy_version": policy.version}))
             if sighting.status == "VIOLATION":
                 self._ensure_challan_draft(session, sighting, actor)
+            if vehicle and vehicle.vims_source_id and session.scalar(select(SourceReassessment.id).where(SourceReassessment.sighting_id == sighting.id).limit(1)):
+                session.flush()
+                self._queue_source_reassessments(session, vehicle.vims_source_id, "DUTY_REVIEW", actor)
             return {"id": sighting.id, "status": sighting.status, "duty_verification": duty, "risk": risk}

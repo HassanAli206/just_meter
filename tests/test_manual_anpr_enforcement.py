@@ -86,6 +86,40 @@ class ManualAnprEnforcementTests(unittest.TestCase):
         self.assertEqual(reviewed_evidence["related_violation_id"], f"VIOL-{recognition['recognition_id']}")
         self.assertEqual(reviewed_evidence["case_status"], "ATTACHED_TO_VIOLATION")
 
+    def test_video_identity_review_cannot_create_compliance_or_draft(self):
+        from backend.observation import provenance, parse_recording_start
+        frame = np.zeros((100, 200, 3), dtype=np.uint8)
+        plate = {"plate_number": "AJK123", "confidence": 0.99, "bbox": [30, 35, 150, 65]}
+        self.store.add_approved_vehicle({"plate_number": "AJK123", "vehicle_id": "GOV-123",
+            "department": "Transport", "authorized_areas": "Mzd. Division", "duty_schedule": "24/7"})
+        # Repeated processing/retry never contributes to the four-violation draft threshold.
+        for index in range(5):
+            metadata = provenance("RECORDED_VIDEO", recording_start=parse_recording_start("2020-01-01T12:00:00+05:00"), offset_ms=1500)
+            event = self.store.save_vehicle_event([], "CLAIMED-CAMERA", "Poonch Division", "RECORDED_VIDEO", 200, 100, metadata=metadata)
+            result = asyncio.run(main.process_observation_plates(frame, event, [plate], "Poonch Division"))[0]
+            response = asyncio.run(main.review_plate_recognition(result["recognition_id"],
+                PlateReviewRequest(corrected_text="AJK123", status="ACCEPTED", reviewer="Reviewer")))
+            self.assertFalse(response["enforcement"]["saved"])
+            rec = response["recognition"]
+            self.assertEqual(rec["captured_at"], "2020-01-01T12:00:01.500000+05:00")
+            self.assertEqual(rec["time_trust"], "DECLARED")
+            self.assertNotEqual(rec["captured_at"], rec["processed_at"])
+            # Store-level defense also rejects bypassing the API review guard.
+            saved, _ = self.store.save(frame, dict(plate, recognition_id=rec["recognition_id"]), None, None, None, "car", "Poonch Division")
+            self.assertFalse(saved)
+        self.assertEqual(self.store.latest_government_sightings(), [])
+
+    def test_unreadable_video_preserves_context_without_identity(self):
+        frame = np.zeros((100, 200, 3), dtype=np.uint8)
+        event = self.store.save_vehicle_event([{"label": "car", "confidence": 0.9, "bbox": [0, 0, 180, 90]}],
+            "CLAIMED-CAMERA", "Poonch Division", "RECORDED_VIDEO", 200, 100)
+        self.assertEqual(asyncio.run(main.process_observation_plates(frame, event, [], "Poonch Division")), [])
+        evidence = self.store._rows("evidence_path")[0]
+        self.assertEqual(evidence["recognition_id"], "")
+        self.assertEqual(evidence["time_trust"], "UNKNOWN")
+        self.assertTrue((settings.snapshots_dir / evidence["full_image"]).is_file())
+        self.assertEqual(self.store.latest_government_sightings(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

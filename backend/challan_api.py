@@ -20,6 +20,16 @@ class ChallanActionRequest(BaseModel):
     review_fingerprint: str | None = Field(None, min_length=64, max_length=64)
 
 
+class IncidentCreateRequest(BaseModel):
+    sighting_ids: list[int] = Field(min_length=1, max_length=50)
+
+
+class IncidentDecisionRequest(BaseModel):
+    decision: Literal["CONFIRMED", "DISMISSED"]
+    expected_version: int = Field(ge=1)
+    reason: str = Field(min_length=10, max_length=2000)
+
+
 def create_challan_router(get_store):
     router = APIRouter(prefix="/api/challans", tags=["Digital challan"], dependencies=[Depends(require_principal)])
 
@@ -39,6 +49,23 @@ def create_challan_router(get_store):
         if status and status not in STATES:
             raise HTTPException(422, "Unknown challan status")
         return get_store().list_challans(status, vehicle_id, limit, offset)
+
+    @router.get("/incidents")
+    def incidents(status: str | None = None, limit: int = Query(50, ge=1, le=100),
+                  offset: int = Query(0, ge=0)):
+        if status and status not in {"PENDING", "CONFIRMED", "DISMISSED"}:
+            raise HTTPException(422, "Unknown incident status")
+        return get_store().list_incidents(status, limit, offset)
+
+    @router.post("/incidents")
+    def create_incident(body: IncidentCreateRequest, principal=Depends(require_roles("Administrator", "Transport Officer", "Supervisory Officer"))):
+        return call(get_store().create_incident, body.sighting_ids, principal["sub"])
+
+    @router.post("/incidents/{incident_id}/decision")
+    def decide_incident(incident_id: int, body: IncidentDecisionRequest,
+                        principal=Depends(require_roles("Administrator", "Supervisory Officer"))):
+        return call(get_store().decide_incident, incident_id, body.decision, body.expected_version,
+                    body.reason, principal["sub"])
 
     @router.post("")
     def create(body: DraftRequest, principal=Depends(require_roles("Administrator", "Transport Officer", "Supervisory Officer"))):

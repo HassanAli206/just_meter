@@ -1,7 +1,9 @@
+import { SourceReassessmentPanel } from "../components/SourceReassessmentPanel";
 import React, { useEffect, useRef, useState } from 'react';
 import { Activity, ArrowRight, RefreshCw } from 'lucide-react';
 import { acknowledgeRiskTask, ExecutiveDashboard, fetchExecutiveDashboard } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { SupervisoryAlertsPanel } from '../components/SupervisoryAlertsPanel';
 
 type Destination = 'authorized' | 'spotted' | 'violations';
 const panel = 'rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5';
@@ -183,10 +185,12 @@ export const ExecutiveDashboardPage: React.FC<{ onNavigate: (tab: Destination) =
           {!data.alerts.length && <p className="text-sm text-slate-400">No open review alerts for this selection.</p>}
         </div>
       </section>
-      <section className={panel}><h2 className="font-semibold">Warning and challan review stages</h2>
-        <div className="mt-3 flex flex-wrap gap-8"><p><strong className="mr-2 text-2xl">{summary.warning_stage_vehicles}</strong><span className="text-sm text-slate-300">vehicles at warning stage</span></p>
-          <p><strong className="mr-2 text-2xl">{summary.challan_eligible_vehicles}</strong><span className="text-sm text-slate-300">vehicles eligible for challan review</span></p></div>
-        <p className="my-3 text-xs text-slate-400">For vehicles with violations in this selection, the stage includes all violations through the end date: 1–3 for warning, 4+ for challan review. Formal issuance and collected fines are not yet recorded.</p>
+      {user?.role !== "Auditor" && <SourceReassessmentPanel />}
+      {(user?.role === 'Administrator' || user?.role === 'Supervisory Officer') && <SupervisoryAlertsPanel />}
+      <section className={panel}><h2 className="font-semibold">Recorded finding counts (legacy grouping)</h2>
+        <div className="mt-3 flex flex-wrap gap-8"><p><strong className="mr-2 text-2xl">{summary.warning_stage_vehicles}</strong><span className="text-sm text-slate-300">vehicles with up to three findings</span></p>
+          <p><strong className="mr-2 text-2xl">{summary.challan_eligible_vehicles}</strong><span className="text-sm text-slate-300">vehicles with four or more findings</span></p></div>
+        <p className="my-3 text-xs text-slate-400">Counts group recorded sightings through the selected end date. They do not represent confirmed independent incidents or formal challan eligibility. Formal penalties require an approved institutional policy.</p>
         {openRecords('violations', 'Open enforcement records')}
       </section>
       <p className="text-xs text-slate-500">Links open the full operational pages; dashboard filters apply only to this overview.</p>

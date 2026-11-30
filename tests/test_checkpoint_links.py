@@ -9,7 +9,7 @@ from backend import main
 from backend.config import get_local_now
 from backend.storage import DetectionStore
 from backend.tracking import crossing_direction
-from db_support import authenticated_headers, make_test_engine
+from db_support import authenticated_headers, make_test_engine, register_test_camera
 
 
 def car(x, y=30):
@@ -144,6 +144,7 @@ class CheckpointApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_recorded_video_reports_distinct_tracks_and_checkpoint_crossing(self):
         self.store.save_camera_checkpoint("CAM-A", CONFIG)
+        register_test_camera(self.store, "CAM-A", "tracking-admin@test")
 
         class FakeCapture:
             def __init__(self):
@@ -158,6 +159,9 @@ class CheckpointApiTests(unittest.IsolatedAsyncioTestCase):
                 self.remaining -= 1
                 return True, np.zeros((100, 100, 3), dtype=np.uint8)
 
+            def get(self, prop):
+                return (2 - self.remaining) * 1000
+
             def release(self):
                 pass
 
@@ -166,10 +170,15 @@ class CheckpointApiTests(unittest.IsolatedAsyncioTestCase):
              patch.object(main.detectors, "detect", side_effect=sequence):
             response = await self.client.post("/api/camera/analyze-video", headers=self.admin,
                 data={"camera_id": "CAM-A", "camera_area": "Mzd. Division",
-                      "sample_every_n_frames": "1", "max_analyzed_frames": "3"},
+                      "sample_every_n_frames": "1", "max_analyzed_frames": "3",
+                      "recording_start": "2020-01-01T10:00:00+05:00"},
                 files={"file": ("clip.mp4", b"synthetic video", "video/mp4")})
         self.assertEqual(response.status_code, 200, response.text)
         result = response.json()
         self.assertEqual((result["vehicles_detected"], result["unique_vehicles"],
                           result["checkpoint_crossings"]), (3, 1, 1))
         self.assertEqual([item["new_crossing_count"] for item in result["events"]], [0, 0, 1])
+
+        self.assertEqual([item["captured_at"] for item in result["events"]],
+            ["2020-01-01T10:00:00+05:00", "2020-01-01T10:00:01+05:00", "2020-01-01T10:00:02+05:00"])
+        self.assertTrue(all(item["time_trust"] == "DECLARED" for item in result["events"]))

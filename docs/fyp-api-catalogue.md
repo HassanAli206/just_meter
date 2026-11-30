@@ -1,6 +1,8 @@
 # FYP API catalogue and code map
 
-**Checked against all route decorators in [`backend/main.py`](../backend/main.py) on 6 October 2026.** Base URL inside Docker is `http://backend:8000`; from the host it is `http://localhost:8000`. The React client uses the Vite proxy at `http://localhost:5173/api/...`. Interactive schema is at `http://localhost:8000/docs`. Routes are assigned to the module they serve; shared routes appear in more than one module conceptually. For purpose, limits and missing functionality see the [study guide](fyp-implementation-study-guide.md).
+> **Active scope:** This catalogue documents the existing API against the original 18-module scope. Scope v2 is a proposal pending supervisor and FYP committee review. The current challan prototype uses a fourth-confirmed-observation trigger and a prototype fine formula; neither is specified by the original PDF or established as S&GAD policy. Review/approval controls remain separate from draft generation.
+
+**Route inventory originally checked on 6 October 2026; update history is incomplete.** Base URL inside Docker is `http://backend:8000`; from the host it is `http://localhost:8000`. The React client uses the Vite proxy at `http://localhost:5173/api/...`. Interactive schema is at `http://localhost:8000/docs`. Confirm route behavior against current code/OpenAPI before relying on this catalogue. See [original-scope implementation status](modules/implementation-status.md).
 
 **Authentication:** `POST /api/auth/login` accepts `{"email":"...","password":"..."}` and returns `{"success":true,"token":"...","user":{...}}`. Protected REST calls send `Authorization: Bearer <token>`. `GET /health`, `GET /camera-areas` and the camera landing pages are public; `/api/*` except login, `/camera/frame`, `/detections`, `/government-vehicles-spotted` and `/snapshots/*` are protected by [`enforce_api_authentication`](../backend/main.py). The live WebSocket requires a short-lived `live_feed` token in its query string. The mobile upload uses a short-lived `camera_upload` token. See [`auth.py`](../backend/auth.py) and [RBAC details](modules/09-17-authentication-and-rbac.md).
 
@@ -74,8 +76,11 @@ Zone body: `name`, `camera_area`, optional `authorized_plates` list and `polygon
 | `PUT /api/risk/policy` | `update_risk_policy`: Admin creates the next immutable version using `expected_version` | 9.10; Risk panel |
 | `GET /api/risk/tasks?status=OPEN&limit=200` | `get_risk_tasks`: score-ordered internal officer queue; `ACKNOWLEDGED` or `ALL` also supported | 9.10, 9.13; Risk panel/Overview |
 | `PATCH /api/risk/tasks/{task_id}/acknowledge` | `acknowledge_risk_task`: record receipt; assigned officer role or Admin | 9.10, 9.13 |
+| `GET /api/alerts?status=ALL&limit=100&offset=0` | Department-scoped automatic supervisory alert delivery history | Notification objective; Overview |
+| `PATCH /api/alerts/{id}/acknowledge` | Supervisor/Admin records human acknowledgment | Notification objective; Overview |
+| `POST /api/alerts/{id}/retry` | Admin requeues a blocked or retryable alert with a reason | Notification objective; Overview |
 
-Risk policy PUT body: `{"expected_version":1,"config":{...}}`; first GET current config and modify a copied value. Validation is in [`RiskPolicyConfig`](../backend/risk_engine.py); stale versions return conflict. There is no endpoint to force scores on all historical cases. New accepted government sightings are scored in [`DetectionStore.save`](../backend/storage.py). The task queue is internal, and task acknowledgment does not approve a challan.
+Risk policy PUT body: `{"expected_version":1,"config":{...}}`; first GET current config and modify a copied value. Validation is in [`RiskPolicyConfig`](../backend/risk_engine.py); stale versions return conflict. There is no endpoint to force scores on all historical cases. New accepted government sightings are scored in [`DetectionStore.save`](../backend/storage.py). High/Critical confirmed tasks also queue a separate [supervisory review alert](modules/automated-supervisory-alerts.md); external email requires an enabled Docker worker and SMTP. Neither task nor alert acknowledgment approves a challan.
 
 ## Evidence and enforcement
 
@@ -86,20 +91,23 @@ Risk policy PUT body: `{"expected_version":1,"config":{...}}`; first GET current
 | `POST /api/evidence/{evidence_id}/verify` | `verify_evidence_integrity`: rehash frame/crop and report match/failure | 9.14 |
 | `PATCH /api/evidence/{evidence_id}` | `review_evidence_record`: `UNDER_REVIEW` or `VERIFIED`, reviewer/notes | 9.14 |
 | `GET /api/evidence/{evidence_id}/download` | `download_evidence_package`: ZIP of images + JSON manifest | 9.14 |
-| `GET /api/violations-summary?query=&stage=` | `get_violations_summary`: stable-ID warning/challan eligibility; counts do not imply issuance | 9.15, 9.16; Violations |
+| `GET /api/violations-summary?query=&stage=` | Summary grouped by sighting counts; not incident confirmation or independent violation events | 9.7, 9.13 foundation |
 | `GET /api/challan/{plate_number}` | Compatibility read of latest persisted issued/upheld case | 9.15 |
 | `GET /api/challan/pdf/{plate_number}` | Compatibility read of immutable issued PDF; no evidence writes | 9.15 |
 | `GET /api/challans?status=&vehicle_id=&limit=&offset=` | Paginated case register/archive | 9.15; Challans |
-| `POST /api/challans` | `{vehicle_id}` creates/opens latest eligible draft | 9.15 |
+| `POST /api/challans` | `{vehicle_id}` opens a draft when the current prototype's fourth confirmed, dated violation threshold is met; otherwise 400 | 9.15 digital challan prototype |
+| `GET /api/challans/incidents?status=&limit=&offset=` | Department-scoped incident review queue | Additive incident-review feature |
+| `POST /api/challans/incidents` | `{sighting_ids:[...]}` creates a linked vehicle incident for review | Additive incident-review feature |
+| `POST /api/challans/incidents/{id}/decision` | Versioned `CONFIRMED`/`DISMISSED` decision with reason; administrator/supervisor | Additive review; not challan approval |
 | `GET /api/challans/{id}` | Case, approval/current snapshots, version, fingerprint and action history | 9.15 |
 | `POST /api/challans/{id}/actions` | Versioned amendment, approval, rejection, reopening, issuance, appeal, uphold or cancellation | 9.15 |
 | `GET /api/challans/{id}/pdf` | Original issued document, including cancelled/appealed archive | 9.15 |
 | `POST /api/send-notification` | `dispatch_violation_notification`: officer-triggered email/WhatsApp notice/link | 9.15 and notification objective |
 | `/snapshots/{path}` | Authenticated static image route, mounted by FastAPI | 9.14 and ANPR UI |
 
-Evidence review body: `{"review_status":"UNDER_REVIEW","reviewer":"...","notes":"..."}` or `VERIFIED` after review starts. Hash verification and officer review are different actions. `/api/violations-summary` supports `stage=WARNING` or `CHALLAN`; that filter represents count-based eligibility. Persisted issuance is in `/api/challans`. All four roles may read issued PDFs; creating/changing/sending cases requires an authorized officer. See [module 9.15](modules/09-15-digital-challan.md) for transition roles, expected versions and approval fingerprints.
+Evidence review body: `{"review_status":"UNDER_REVIEW","reviewer":"...","notes":"..."}` or `VERIFIED` after review starts. Hash verification and officer review are different actions. `/api/violations-summary` still supports the `stage=WARNING` or `CHALLAN` count filter; it is a summary, not a finding. Incident confirmation does not replace independent challan approval. See [module 9.15](modules/09-15-digital-challan.md) for case transitions and the prototype threshold caveat.
 
-`POST /api/send-notification` body uses [`ViolationNotificationRequest`](../backend/models.py): `plate_number`, `channel` (`email`, `whatsapp`, `whatsapp_direct`), recipient email/phone and `message_type` (`warning`/`challan`). A challan additionally requires an explicit issued/upheld `challan_id` reference; amounts/counts/PDF bytes come from the saved case and client overrides cannot change them. Pending appeals/cancellations block dispatch. Calling this route may contact an external recipient.
+`POST /api/send-notification` body uses [`ViolationNotificationRequest`](../backend/models.py): `plate_number`, `channel` (`email`, `whatsapp`, `whatsapp_direct`), recipient email/phone and legacy `message_type` values. A challan additionally requires an explicit issued/upheld `challan_id`; amounts/counts/PDF bytes come from the saved case. Pending appeals/cancellations block dispatch. Calling this route may contact an external recipient. It is not yet the M10 transactional notice/service workflow; do not send real notices during scope validation.
 
 ## External notification configuration and diagnostics
 
@@ -138,3 +146,12 @@ Profile query parameters: `as_of` (source/duty context time), `camera_area` (opt
 ## Frontend/API location pattern for code questions
 
 The user action starts in a page under [`frontend/src/pages`](../frontend/src/pages/), uses an API helper in [`client.ts`](../frontend/src/api/client.ts), enters the FastAPI route in [`main.py`](../backend/main.py), then calls a domain module such as [`anpr.py`](../backend/anpr.py), [`compliance_engine.py`](../backend/compliance_engine.py), [`risk_engine.py`](../backend/risk_engine.py), [`geofencing.py`](../backend/geofencing.py) or [`dashboard.py`](../backend/dashboard.py). Storage methods in [`storage.py`](../backend/storage.py) and [`db_records.py`](../backend/db_records.py) persist/query SQLAlchemy models from [`db_models.py`](../backend/db_models.py). The PostgreSQL schema is versioned by [Alembic](../migrations/versions/).
+
+
+Recorded-video provenance: `/api/camera/analyze-video` now accepts optional timezone-aware `recording_start`, limits uploads to 100 MiB, returns per-frame capture/receipt/processing metadata and plate review results, and archives no-plate context. Uploaded observations remain review-only even after identity acceptance. See [observation contract](modules/09-01-vehicle-detection-engine.md#observation-provenance-increment-19-november-2026).
+
+
+Camera registry: `GET /api/camera-registry` lists configurations; `PUT /api/camera-registry/{camera_id}` creates/revises one using an optimistic `expected_revision`. Both are administrator-only. All ingestion routes now check registered camera, configured area, active flag, and permitted account. Recorded-video identical retries return saved results (`replayed: true`); in-progress or conflicting submissions return 409. Failed or expired processing can resume committed frames. See the maintained detection module for the full contract.
+
+
+Source changes: `GET /api/source-reassessments` lists the latest scoped review per observation (pending filter and pagination); `GET /api/source-reassessments/history/{sighting_id}` returns preserved history. `POST /api/source-reassessments/{id}/review` requires Administrator/Supervisory Officer, the current `basis_digest`, decision `KEEP_ORIGINAL` or `REQUEST_CORRECTION`, and evidence/reasons. Missing/out-of-scope returns 404; stale or repeated decisions return 409. See [duty/source correction workflow](modules/09-09-duty-slip-verification.md#source-change-review-increment-22-november-2026).
