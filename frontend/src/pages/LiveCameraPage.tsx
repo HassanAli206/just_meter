@@ -1,3 +1,4 @@
+import { CameraRegistryPanel } from "../components/CameraRegistryPanel";
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Play,
@@ -173,6 +174,7 @@ export const LiveCameraPage: React.FC = () => {
   const [videoAnalysis, setVideoAnalysis] = useState<VideoAnalysisResult | null>(null);
   const [videoUploading, setVideoUploading] = useState(false);
   const [videoError, setVideoError] = useState('');
+    const [recordingStart, setRecordingStart] = useState('');
   const [cameraError, setCameraError] = useState('');
   
   // Display & HUD Toggles
@@ -443,12 +445,13 @@ export const LiveCameraPage: React.FC = () => {
       formData.append('camera_id', cameraId || 'VIDEO-CAM-001');
       formData.append('sample_every_n_frames', '15');
       formData.append('max_analyzed_frames', '60');
+        if (recordingStart.trim()) formData.append('recording_start', recordingStart.trim());
       const result = await analyzeRecordedVideo(formData);
       setVideoAnalysis(result);
       setTotalDetectionsCount((prev) => ({
         ...prev,
-        vehicles: prev.vehicles + result.unique_vehicles,
-        crossings: prev.crossings + result.checkpoint_crossings,
+        vehicles: prev.vehicles + (result.replayed ? 0 : result.unique_vehicles),
+        crossings: prev.crossings + (result.replayed ? 0 : result.checkpoint_crossings),
       }));
     } catch (error) {
       setVideoError(error instanceof Error ? error.message : 'Video analysis failed');
@@ -721,15 +724,20 @@ export const LiveCameraPage: React.FC = () => {
                 }}
               />
             </label>
+            <label className="text-xs text-slate-400">Optional recording start (with timezone)
+              <input className="w-full bg-slate-900 p-2 rounded" value={recordingStart} onChange={e => setRecordingStart(e.target.value)} placeholder="2026-11-01T10:00:00+05:00" />
+            </label>
+            <p className="text-xs text-amber-400">Uploaded video uses a claimed camera and unverified recording time. Plate review does not create compliance decisions. Clips without a start retain unknown capture time.</p>
             {videoAnalysis && (
               <p className="text-[11px] text-emerald-400">
-                {videoAnalysis.frames_analyzed} frames analyzed · {videoAnalysis.vehicles_detected} observations · {videoAnalysis.unique_vehicles} tracks · {videoAnalysis.checkpoint_crossings} crossings
+                {videoAnalysis.replayed ? "Previously processed video: " : ""}{videoAnalysis.frames_analyzed} frames analyzed · {videoAnalysis.vehicles_detected} observations · {videoAnalysis.unique_vehicles} tracks · {videoAnalysis.checkpoint_crossings} crossings
               </p>
             )}
             {cameraError && <p className="text-[11px] leading-relaxed text-rose-400">{cameraError}</p>}
             {videoError && <p className="text-[11px] text-rose-400">{videoError}</p>}
           </div>
 
+          {canOperateCamera && <CameraRegistryPanel cameraId={cameraId} cameraArea={selectedCameraArea} />}
           {canOperateCamera && <TrackingPanel cameraId={cameraId} />}
 
           {/* Overlay controls */}

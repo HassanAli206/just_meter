@@ -1,14 +1,61 @@
-# Module Implementation Status
+# GovTrack implementation status — Original 18-module scope
 
-**11 November 2026 review:** The scored requirement groups sum to **64/90 (71.1%)**. The earlier 65/90 headline was an arithmetic error; the module assessments below are unchanged. See [9.4](09-04-vehicle-verification.md) for the last implementation milestone.
+**Reviewed: 30 November 2026 (Asia/Karachi).** The active target is the original 18-module scope in `GovTrack_ScopeDocument.pdf`. Scope v2 is parked pending review by the supervisor and FYP committee and is not an approved replacement. The original-scope scorecard below remains the current tracking basis.
 
-**Reviewed: 11 November 2026 (Asia/Karachi). Estimated implementation: 71.1% of scoped module functionality.**
+**Coverage baseline: 64/90 (71.1%) under the original-scope rubric.** This is a functional-coverage estimate only; it is not an AI accuracy result, production-readiness measure, or institutional acceptance.
 
-**Current milestone:** New government sightings carry a conservative vehicle verification snapshot. Officers can review captured attributes and confirmed mismatches enter a separate risk queue. Approved routes and reviewable movement findings remain in place. Automatic appearance classification, cross-camera identity, independent appellant submissions, payment integration and institutional validation remain incomplete. The [implementation study guide](../fyp-implementation-study-guide.md) contains historical code orientation; its older percentages should not be used as current status.
+**Current implementation state:** The application continues to target vehicle detection/tracking, ANPR, verification, VIMS, compliance/risk, movement intelligence, dashboard, evidence, digital challans, reporting/audit, RBAC and model monitoring as defined by the original scope. Recent source-review, camera-registration, alert, and incident-review work remains additive support. Current code/runtime validation is incomplete; see the validation note below.
 
-This assessment compares the current working tree, including uncommitted and untracked files, with `D:/fyp/GovTrack_ScopeDocument.pdf` (26 PDF pages). Section 9 defines 18 modules on PDF pages 13-17. Sections 7, 10, 13, and 14 provide additional requirements and constraints. The document uses both Just Meter AJK and GovTrack AJK names. Its contents were treated as assessment criteria, not instructions to execute.
+**Validation note:** This tracker contains dated validation snapshots from earlier implementation increments; they do not certify the current worktree. The 24 November backend run failed because v2 changes had disabled the prototype's four-sighting draft path. That path has now been restored as an implementation behavior while the original scope is active; the threshold and fine formula remain undocumented by the original PDF and need supervisor/committee review before being treated as project requirements or departmental rules. A current complete regression result has not yet been established.
 
-The project has a substantial detection-to-compliance demonstration, including initial tracking, offline VIMS synchronization, reviewed movement findings, assisted vehicle verification and a formal enforcement workflow. Predictive analytics and institutional validation remain largely outstanding. This percentage measures functional coverage, not effort spent, AI accuracy, production readiness, or a supervisor-approved grade.
+## Scope v2 proposal map (parked pending supervisor and committee review)
+
+| Revised module | Current status | Existing foundation | Main gap before acceptance |
+|---|---|---|---|
+| M01 Registry and VIMS reconciliation | Partial | Stable vehicle IDs, offline imports, preview, source revisions, conflict checks | Authorized source contract, office/person/allocation mapping, effective/recorded history, completeness and steward approval |
+| M02 Policy and entitlement administration | Not started as scoped | Generic versioned risk/compliance policies | Source-clause registry, entitlement criteria, exceptions/precedence, effective intervals and independent activation approval |
+| M03 Allocation, transfer and custody | Not started | Vehicle/assignment records | Allocation orders, handovers, reported holder, loan/transfer history and separate physical possession state |
+| M04 Duty and movement-record reconciliation | Partial foundation | Imported assignments/duty slips, capture-time duty checks, geofence/route review | Approved source semantics, requisition/exception workflow and no-permission inference protection across the new case model |
+| M05 Vehicle observation and identification | Partial | Camera registration, live/video ingestion, timestamp provenance, OCR review, local tracks, evidence, replay cache | Passage grouping, multi-frame quality aggregation/abstention, trusted device clocks/credentials, labelled evaluation |
+| M06 Recall and retrieval management | Not started | Last-observed sightings and generic case infrastructure | Approved recall, due dates, notices, stays/extensions, assignment/follow-up, inspection and verified physical receipt/closure |
+| M07 Temporal compliance reconciliation | Partial foundation | Generic compliance decisions, VIMS freshness gates and append-only source reassessments | Entitlement/allocation/custody/return evaluation, dependency index, correction propagation and reproducible bitemporal outcomes |
+| M08 Administrative cases and decisions | Partial foundation | Case approvals, audit, archived PDFs, source-review holds, incident grouping/review | Clarification/response/objection intake, correct administrative document types, delegated authority and policy-controlled decisions |
+| M09 Evidence custody and decision audit | Partial | Evidence capture, file hashes, review and ZIP export, audit events | Original-media manifest/custody, immutable review/access history, retention/holds, reproducible restore/export validation |
+| M10 Notices, deadlines and follow-up | Partial foundation | Durable outbox for supervisory review alerts; manual case dispatch | Transactional notice jobs for administrative actions, distinct delivery/ack/service states, approved deadlines/reminders, retry safety |
+| M11 Oversight reporting and quality monitoring | Partial | Dashboard, reports, risk alerts and confidence review | Holdings/returns/receipt/source completeness metrics, labelled recognition quality, camera/clock/queue/storage health |
+| M12 Access and operational security | Partial | Authentication, roles, department scoping, session revocation, camera account admission | Action-specific time-bounded delegation, explicit cross-department oversight, device credentials, recusal, MFA/privileged controls and tested object security |
+
+Statuses describe code foundations, not successful institutional use. “Not started” means no meaningful implementation of that revised workflow was identified; it does not mean the project or old feature is absent.
+
+## Safe migration order
+
+1. Baseline the code, migration head, sanitized data, current APIs, and regression failures before changing schemas.
+2. Implement M01 data contracts and M02 approved-rule/version model before deciding entitlement discrepancies.
+3. Add M03 allocation and custody histories separately; do not infer possession from an allocation ending.
+4. Build M06 retrieval states and M08 explanation/decision flow using action-specific delegation; no fine or retrieval action is active without approved authority.
+5. Adapt M05 passage records and M07 temporal reconciliation behind compatibility adapters; retain old IDs and mark historical time/source trust accurately.
+6. Reuse M09 hashes/cases but add manifests, correction/access history, retention, holds and restore tests before operational evidence claims.
+7. Complete M10 transactional notices and M11 definitions before enabling external workflow; keep provider acceptance distinct from acknowledgment/service.
+8. Expand M12 permissions, then route a single synthetic/authorized source in shadow mode. Do not dual-run old count rules and new reconciliation into actions.
+9. Cut over only after scenario acceptance; roll back application routing without destructive schema downgrade or rewriting historical cases.
+
+The map and sequence above are retained for consideration if Scope v2 is approved; they are not the current implementation plan. The original-scope assessment and milestone log below remain the active tracking baseline.
+
+---
+
+## Active original-scope 18-module assessment
+
+The material below tracks the active original scope and its 18 modules. The separate v2 map above is a proposal only and takes no precedence until reviewed and approved by the supervisor and FYP committee.
+
+## Latest delivery and validation snapshot
+
+| Increment | Implemented | Recorded validation |
+|---|---|---|
+| Observation provenance, 19 November | Capture/receipt/processing metadata, shared live/video ANPR evidence and review-only uploads | 173 backend tests plus a final seven-test focused rerun; Docker frontend build |
+| Camera registration and replay, 19 November | Department/account admission, camera snapshots, identical-byte replay cache and failed-import resume | 179 backend tests plus six final focused checks; Docker frontend build; migration `0011_camera_registry` |
+| Source-change review, 22 November | Append-only reassessments/decisions, dashboard queue, stale approval invalidation and case/notification holds | 187-test full regression run, then 16 focused checks and nine source-review checks after subsequent fixes; Docker frontend build; migration `0012_source_reassessment` |
+
+The final focused checks followed the full regression run; a full-suite rerun on the final revision is not recorded. At the latest deployment check, Alembic reported no pending schema changes and backend/frontend were healthy. These are historical validation results, not a fresh 24 November service-health check. Real VIMS acceptance, physical camera/clock trust, labelled-footage accuracy and browser-driven workflow validation remain pending.
 
 ## Scoring method
 
@@ -22,28 +69,28 @@ The previous tracker marked 9.1, 9.3, and 9.14 “Completed for prototype.” Th
 
 | Module | Name | Status | Coverage | Implemented behavior | Main remaining scope work |
 |---|---|---|---:|---|---|
-| 9.1 | Vehicle Detection Engine | Substantial implementation | 90% | YOLO11 boxes, four vehicle classes, multiple detections, per-frame counts, configured checkpoint crossings, live frames and sampled video | Validated physical-vehicle counts, recorded-video ANPR handoff and representative model evaluation |
+| 9.1 | Vehicle Detection Engine | Substantial implementation | 90% | YOLO11 boxes, four vehicle classes, per-frame counts, checkpoint crossings, registered live/video ingestion and shared ANPR/evidence handoff | Validated physical-vehicle counts, trusted device clocks and representative model evaluation |
 | 9.2 | Vehicle Tracking Engine | Partial | 50% | Persistent per-camera track IDs, observation history, configured line crossings, reviewed plate candidates and confirmed cross-camera links | Validated multi-object tracking, automatic cross-camera reidentification and route reconstruction |
-| 9.3 | ANPR Engine | Substantial implementation | 80% | Plate detection, generic OCR, confidence/format filtering, correction suggestions, crops, manual acceptance into compliance | Localization constrained to vehicle regions, adapted OCR and representative accuracy evaluation, recorded-video integration |
+| 9.3 | ANPR Engine | Substantial implementation | 80% | Live/video plate detection, generic OCR, confidence/format filtering, correction suggestions, crops and manual identity review; recorded uploads remain review-only | Localization constrained to vehicle regions, adapted OCR and representative accuracy evaluation |
 | 9.4 | Vehicle Verification Engine | Partial | 40% | Trusted VIMS attribute snapshot, conservative detected-type comparison, officer-assisted make/model/color comparison and confirmed mismatch risk queue | Trained appearance verification, labelled accuracy evaluation, full historical source replay and validated plate-swap detection |
 | 9.5 | VIMS Synchronization Engine | Partial | 50% | Offline exchange contract, atomic department/vehicle/driver/assignment/duty-slip imports, source identities, preview, conflicts, history and CLI | Institutional schema mapping and acceptance, live API connector, periodic database synchronization and read-only view adapters |
 | 9.6 | Vehicle Digital Twin Module | Substantial implementation | 90% | Stable-ID profile API/UI, current registry, historical source/duty context, linked capture/compliance/evidence/risk/task history, movement trail, search, pagination and refresh | Unlinked/no-plate detection identity and complete immutable historical state remain unavailable |
 | 9.7 | Compliance Rules Engine | Partial | 70% | Recurring hours, approved route dates, areas, polygons, capture-time assignment/duty checks and audited duty resolution | Full observed-officer checks, automated contextual destination checks and vehicle integrity |
-| 9.8 | Geofencing Engine | Substantial implementation | 90% | Configurable authorized/restricted polygons, plate and department filters, assignment/duty gates, approved route policies and compliance outcomes | GPS accuracy buffers, road-network routes, camera ownership and map UI |
-| 9.9 | Duty Slip Verification Engine | Substantial implementation | 80% | Historical source lookup, coverage/freshness checks, assignment and active-slip validity, periods, area checks, snapshots, officer destination/purpose resolution and risk integration | Automatic geocoded destination/context matching, authoritative institutional validation and retrospective source-correction workflow |
-| 9.10 | Risk Assessment Engine | Substantial implementation | 90% | Versioned configurable policies, bounded history, severity/context factors, route-overlap suppression, persistent assessments and prioritized officer review tasks | Authoritative temporal assignment/VIMS context and additional compliance/verification inputs; external delivery and formal challan approval remain separate module dependencies |
+| 9.8 | Geofencing Engine | Substantial implementation | 90% | Configurable authorized/restricted polygons, plate and department filters, assignment/duty gates, approved route policies and compliance outcomes | GPS accuracy buffers, road-network routes, institutional camera-ownership validation and map UI |
+| 9.9 | Duty Slip Verification Engine | Substantial implementation | 80% | Historical source lookup, coverage/freshness and duty checks, officer resolution, append-only source reassessments and reviewer decisions with case/delivery holds | Approved exception/precedence catalogue, institutional source-correction procedure and automatic destination/context matching |
+| 9.10 | Risk Assessment Engine | Substantial implementation | 90% | Versioned configurable policies, bounded history, severity/context factors, route-overlap suppression, persistent assessments, officer review tasks and queued High/Critical supervisory alerts | Distinct reviewed-incident recurrence, institutionally accepted temporal source context and additional compliance/verification inputs; formal challan approval remains separate |
 | 9.11 | Movement Intelligence Engine | Substantial implementation | 80% | Vehicle-specific trail, approved route comparison, restricted visits, corridor boundary crossings, checkpoint order findings and audited human reviews | Real-footage accuracy, automatic identity, proactive alerts and predictive analytics feed |
 | 9.12 | Predictive Misuse Analytics Engine | Not started | 0% | Repeat counts in risk scoring are retrospective | Historical patterns, escalating profiles, movement anomalies, predictive flags and proactive intervention |
 | 9.13 | Executive Dashboard Module | Substantial implementation | 90% | Dedicated overview, date/department filters, current fleet and historical department activity, daily trends, risk distribution, officer alert acknowledgment and count-derived enforcement stages | Duty/trip-based departmental utilization; formal issuance statistics depend on 9.15 |
-| 9.14 | Evidence Management Module | Substantial implementation | 80% | Frames/crops, OCR/camera metadata, case links, review, SHA-256 checks, ZIP export | Images for all detection events, including no-plate and recorded-video events; immutable record history |
-| 9.15 | Digital Challan Module | Substantial implementation | 90% | Automatic stable-ID drafts, independent approval, verified evidence/hash checks, immutable issued PDFs, officer-recorded appeals, cancellation, action/delivery history and case UI | Independent appellant submission and attachments, institutional process/fine validation; payment collection and resilient external dispatch remain absent |
-| 9.16 | Reporting and Audit Module | Substantial implementation | 90% | On-demand daily/weekly/monthly JSON, CSV and PDF reports; department filters; authenticated reports/audit screens; transactional changes, access outcomes and append-only protections | Scheduled delivery, external audit retention, durable notification outbox and recipient acknowledgments |
-| 9.17 | Authentication and RBAC Module | Substantial implementation | 90% | Four role types, department query isolation, capture-time ownership, account lifecycle, session revocation and checks across APIs, images, exports and WebSockets | MFA, delegated departments, PostgreSQL row-level security, camera-to-department binding and device-specific sessions |
+| 9.14 | Evidence Management Module | Substantial implementation | 80% | Live/video frames/crops and no-plate context, explicit time/source provenance, camera snapshots, case links, review, SHA-256 checks and ZIP export | Complete immutable evidence/review history, trusted capture provenance and validated retention/recovery |
+| 9.15 | Digital Challan Module | Substantial implementation | 90% | Stable-ID drafts, independent approval, evidence/hash checks, immutable issued PDFs, officer-recorded appeals, cancellation, case history and source-review holds | Replace sighting-count eligibility with reviewed incidents; institutional process/fine validation, direct appellant intake, payment and resilient external dispatch |
+| 9.16 | Reporting and Audit Module | Substantial implementation | 90% | On-demand daily/weekly/monthly JSON, CSV and PDF reports; department filters; authenticated reports/audit screens; transactional changes, access outcomes, alert outbox/history and append-only protections | Scheduled report delivery, external audit retention and external recipient receipt confirmation |
+| 9.17 | Authentication and RBAC Module | Substantial implementation | 90% | Four roles, department query isolation, capture-time ownership, registered camera department/account restrictions, session lifecycle and protected APIs/images/exports/WebSockets | MFA, delegated departments, PostgreSQL row-level security, physical device credentials and device-specific sessions |
 | 9.18 | AI Model Monitoring Module | Partial | 30% | Stored confidence/model metadata, thresholds and low-confidence ANPR review | Confidence distributions, ground-truth OCR accuracy, drift, multi-model monitoring and broader human review |
 
 ### Requirement group scorecard
 
-Each row lists all five groups. Numbers in parentheses are earned points, subject to the validation limits below.
+Each row lists all five groups. Numbers in parentheses retain the 15 November baseline credits, subject to the validation limits below. In particular, occurrence-frequency and automatic-draft credit describe prototype functionality; they do not establish distinct offences or approved enforcement policy.
 
 | Module | Five requirement groups and credits | Earned / 5 |
 |---|---|---:|
@@ -71,6 +118,8 @@ Each row lists all five groups. Numbers in parentheses are earned points, subjec
 
 | Modules | Source evidence and existing documentation |
 |---|---|
+| Recent ingestion controls | [Observation provenance](../../backend/observation.py), [camera registry and replay ledger](../../backend/camera_registry.py), [camera UI](../../frontend/src/components/CameraRegistryPanel.tsx), [provenance tests](../../tests/test_observation_time.py), [camera/replay tests](../../tests/test_camera_registry.py) |
+| Source-change review | [Reassessment store](../../backend/reconciliation.py), [review UI](../../frontend/src/components/SourceReassessmentPanel.tsx), [source-review tests](../../tests/test_source_reassessment.py), [migration 0012](../../migrations/versions/0012_source_reassessment.py), [delivery guard](../../backend/alert_worker.py) |
 | 9.1-9.3 | [Detector](../../backend/detectors.py), [frame/video/review APIs](../../backend/main.py), [tracking and line geometry](../../backend/tracking.py), [checkpoint/link storage](../../backend/tracking_store.py), [plate text rules](../../backend/anpr.py), [Live Camera](../../frontend/src/pages/LiveCameraPage.tsx), [tracking controls](../../frontend/src/components/TrackingPanel.tsx), [ANPR Review](../../frontend/src/pages/ANPRReviewPage.tsx), [9.1 details](09-01-vehicle-detection-engine.md), [9.2 details](09-02-vehicle-tracking.md), [9.3 details](09-03-anpr-engine.md) |
 | 9.11 | [Movement read model](../../backend/movement.py), [API](../../backend/movement_api.py), [profile panel](../../frontend/src/components/MovementTrailPanel.tsx), [tests](../../tests/test_movement.py), [module guide](09-11-movement-intelligence.md) |
 | 9.5-9.6 | [Database registry and summaries](../../backend/storage.py), [registry schemas](../../backend/models.py), [Authorized Vehicles](../../frontend/src/pages/AuthorizedVehiclesPage.tsx), [Spotted Vehicles](../../frontend/src/pages/SpottedVehiclesPage.tsx) |
@@ -87,7 +136,7 @@ Each row lists all five groups. Numbers in parentheses are earned points, subjec
 
 “No implementation found” conclusions were based on backend modules/routes, frontend pages, data schemas, tests and repository searches. UI labels, generic data fields and proposed documentation were not treated as completed engines.
 
-## Coverage snapshot
+## Coverage snapshot (retained scoring baseline)
 
 - **Full scoped module completion:** 0 of 18.
 - **Substantial implementation (80% or above):** 12 modules (9.1, 9.3, 9.6, 9.8-9.11, 9.13-9.17).
@@ -99,11 +148,11 @@ Each row lists all five groups. Numbers in parentheses are earned points, subjec
 
 These qualify the module estimate; they are not additional weighted modules.
 
-1. **Notifications are partial.** SMTP, Meta WhatsApp, a WhatsApp bridge, templates and officer-triggered sending exist. Challan delivery attempts now record sent/link-created/failed outcomes, and appeals suspend dispatch. Automatic delivery, recipient acknowledgment, a durable outbox and broader warning-delivery audit remain absent. Section 7.1's automated warning objective remains incomplete.
-2. **Challan issuance is now persisted.** Fourth-and-later observations create drafts. Independent approval, verified evidence, an issuance action and archived PDF are required before official-case sending. Summaries now use stable vehicle identity and label count-based eligibility separately. Appeals are recorded by officers; institutional acceptance, direct appellant submission and payment collection remain outstanding.
-3. **Tracking is an initial per-camera implementation.** Consecutive detections receive persistent track IDs and observations. A configured line can count a track once per checkpoint revision. Different-camera links need reviewed accepted plate reads and administrator confirmation. Recorded-video timestamps are processing times, and sampled-video totals still sum detections per frame. Track stability on representative occlusion footage and physical vehicle counting accuracy have not been established.
-4. **Evidence is not archived for every detection event.** Live-frame image evidence is created inside the plate-recognition loop; no-plate frames receive event metadata only. Recorded-video analysis stores vehicle events and discards plate output. SHA-256 detects image changes, but database evidence metadata and latest review fields remain mutable without append-only history.
-5. **Access control has remaining gaps.** Middleware protects operational APIs, image routes and WebSockets. Users, sessions and account administration are persisted in PostgreSQL, with department query isolation for supported records and reports. MFA, database row-level security, camera-to-department binding and delegated access remain absent.
+1. **Notifications are partial.** A Docker worker can now send automatic High/Critical supervisory review emails from a durable outbox, and the dashboard tracks provider outcome and human acknowledgment. Delivery is disabled until `ALERT_DELIVERY_ENABLED=true` and SMTP plus department supervisors are configured. Existing formal warning/challan sending remains officer-triggered. WhatsApp automation, recipient receipt confirmation, ambiguous-send reconciliation and broader warning delivery audit remain outstanding. See [the alert workflow](automated-supervisory-alerts.md).
+2. **The challan workflow is implemented as a prototype.** Draft generation currently uses a fourth confirmed, dated observation and a formula-based amount. The original scope does not define this threshold or amount, so they must be treated as implementation assumptions pending supervisor/committee review and departmental procedure validation. Independent approval, evidence checks, archived documents, source-review holds, appeals and payment/delivery limitations are tracked in module 9.15.
+3. **Tracking is an initial per-camera implementation.** Consecutive detections receive track IDs; configured lines count a track once per checkpoint revision. Cross-camera links require accepted plates and administrator confirmation. Recorded observations now distinguish declared/unknown capture time from receipt/processing time; legacy track timestamps retain processing-time semantics. Sampled-video totals still sum detections per frame. Identical-byte video replay is suppressed, but physical passage/incident grouping, live transport deduplication and real-footage tracking accuracy remain unvalidated.
+4. **Live and sampled-video evidence share an ingestion path.** Plate evidence and no-readable-plate vehicle context are archived with source/time metadata and camera registration snapshots. Recorded uploads remain review-only, including after plate acceptance. SHA-256 checks image integrity; source reassessments and decisions have application-level append-only protection. This does not make all evidence metadata/review fields immutable or establish trusted physical capture time.
+5. **Access control includes registered-camera admission.** Middleware protects operational APIs, image routes and WebSockets. PostgreSQL users/sessions and department isolation remain in place. Camera registration binds department, area, location and permitted administrator accounts; inactive/unregistered cameras are rejected. Registration does not authenticate a physical device. MFA, database row-level security, delegated departments and device credentials remain absent.
 6. **Model training/evaluation remains outstanding.** Section 10 proposes adapted detection/plate/OCR/verification models and four datasets. Code uses general `yolo11n.pt` and `cct-xs-v2-global-model`. Corresponding training pipelines, curated datasets, ground-truth accuracy reports and verification classifiers were not found. Business-logic tests do not establish AI accuracy or throughput.
 7. **PostgreSQL migration is implemented and deployed in Docker.** Alembic, transactional legacy import, persistent users, relational event/evidence links and versioned risk records are in place. Original CSV/JSON files and image paths are retained. Audit covers application changes and access outcomes with append-only protections. External audit retention and a validated encrypted deployment remain outstanding. No model accuracy or institutional pilot acceptance was established by this work.
 
@@ -224,16 +273,64 @@ Module 9.4 rises from **0.5/5 (10%) to 2/5 (40%)**. The historical milestone tex
 
 **160 backend tests passed against isolated PostgreSQL** and the frontend TypeScript/Vite build passed. A pre-migration backup was saved as `data/just-meter-before-verification-20261011.dump`; migration `0009_vehicle_verification` is active and `alembic check` reports no drift. Backend and database are healthy. A read-only live verification API/proxy smoke check passed. The new table has zero records because the live database contains no VIMS source and no new government sightings were created for this check. Existing counts remain 106 vehicles, 424 frame events, 132 recognitions, 9 tracks, 6 government sightings and 112 evidence records. No external notifications were sent. Browser interaction and model accuracy remain untested.
 
+## Automated supervisory alert milestone: 15 November 2026
+
+Confirmed High/Critical violation risk tasks now create a transactional supervisory alert outbox row. A dedicated Docker worker checks current case status, accepted recognition, archived image integrity and department recipient before attempting email delivery. The dashboard shows delivery state and separate human acknowledgment; the API enforces department access. This closes a cross-cutting requirement in section 7.1 but leaves the module score at **64/90 (71.1%)** because the remaining gaps in modules 9.10, 9.15 and 9.16 still apply. See the [alert workflow](automated-supervisory-alerts.md).
+
+**167 backend tests passed in Docker against isolated PostgreSQL**, including seven new alert tests. The frontend TypeScript/Vite production build passed. A backup was saved as `data/govtrack-pre-alerts.dump` before migration `0010_supervisory_alerts`. The rebuilt backend and database are healthy, `alembic check` reports no schema drift, and the new alert table is empty until a qualifying observation is captured. The worker started with `ALERT_DELIVERY_ENABLED=false`; the frontend proxy returned the expected 401 for an unauthenticated alert request. No external message was sent. Browser interaction and SMTP acceptance against a live provider remain untested.
+
 ## Recommended next implementation sequence
 
-1. **Validate with the AJK departments and VIMS owner.** Confirm the exchange schema, authoritative fields, department names/IDs, duty-slip data and operating rules before importing institutional records (9.5, 9.7, 9.9).
-2. **Evaluate vehicle tracking (9.2).** Test per-camera IDs and checkpoint counts against labelled clips, crowded scenes and occlusion; calibrate checkpoint lines and measure false or duplicate counts before operational use.
-3. **Validate movement intelligence (9.11).** Agree on approved routes and camera ownership with departments, compare reviewed findings against labelled real footage, then add proactive alert delivery and an analytics feed.
-4. **Validate and extend vehicle verification (9.4).** Populate trusted VIMS attributes, label representative imagery, measure type and attribute accuracy, then train and evaluate appearance models before attempting plate-swap detection.
-5. **Evaluate and monitor the vision models (9.1, 9.3, 9.18).** Create representative labelled data, report detection/OCR accuracy by conditions, track confidence and drift, and include recorded-video/no-plate evidence in review.
-6. **Complete operational workflows (9.13–9.17).** Add scheduled report delivery and acknowledged notification outbox, define case reassignment across departments, improve trip/duty utilization metrics, and validate the challan appeal/payment and retention process with the institution.
+### Expanded sprint: complete the supervised case workflow
 
-This order addresses prerequisites: movement analysis depends on reliable tracking; route decisions depend on approved institutional data; verification and alerts need measured model quality and human review.
+**Implementation note:** Migration `0013_review_incidents` adds stable incident records, unique sighting links and append-only decision events. The API supports department-scoped incident review and versioned confirm/dismiss actions. This queue is additive to the original challan workflow. Merge/split, incident-evidence association, API/runtime verification and a complete regression pass remain open.
+
+**End-to-end outcome:** A registered observation becomes an evidence-backed incident, receives a versioned policy assessment, is reviewed by an authorized officer, can receive an explanation or dispute, and progresses through independent case approval, tracked delivery and reporting. Source corrections invalidate affected decisions without overwriting original evidence or issued documents. A reviewer should complete the supported workflow through the UI without database edits.
+
+### Committed implementation scope
+
+| Work package | Concrete deliverables | Completion evidence |
+|---|---|---|
+| 1. Incident grouping and review | Stable incident IDs linking sightings, evidence and separate rule findings; conservative grouping suggestions; department-scoped queue; confirm/dismiss decisions; audited merge/split; optimistic concurrency and retry-safe links | Repeated observations of one event count once; separate events remain distinguishable; uncertain identity/time stays pending; merge/split and stale-review tests pass |
+| 2. Policy and case eligibility | Versioned rule/exception configuration, explicit precedence and evaluation reasons; incident-based recurrence; approved-policy activation gate; stale source/policy/grouping invalidation; retire sighting-count automatic drafting from the operational path | New cases reference eligible reviewed incidents and their policy/evidence basis; pending, dismissed, review-only and correction-required records cannot qualify; existing issued PDFs remain unchanged |
+| 3. Explanations and disputes | Explanation requests, submission receipt/reference, notes and restricted attachments, reviewer decisions and visible timeline; authenticated staff intake plus a case-scoped expiring invitation for direct submitters; configurable deadlines without invented statutory periods | A submitter can respond to an invited case without gaining fleet access; token expiry/revocation, upload limits, access checks, duplicate submission and correction/appeal paths are tested |
+| 4. Ownership and review workspace | Unified incident/case detail linking source checks, evidence, explanations, decisions and delivery; explicit assignment and scoped time-bounded delegation with reasons and history; transfer behavior and independent approval checks | Normal, uncertain, disputed and reassigned cases complete through the UI; delegation expiry and department transfer cannot silently widen access or bypass separation of duties |
+| 5. Reliable formal delivery | Extend the transactional outbox to explicitly authorized warnings/case notices; immutable content/document references, idempotency, bounded retry, attempt history, source/approval recheck before dispatch and an ambiguous-send reconciliation action | A source change between queue and dispatch blocks sending; worker restart does not blindly repeat an uncertain send; provider acceptance is distinguished from recipient acknowledgment; tests use a local mail sink |
+| 6. Reporting and evidence history | Incident/decision-based dashboard and exports alongside clearly labelled observation counts; queue age, source holds, delivery status and data freshness; scheduled report generation through a worker; append-only evidence review events and recorded correction reasons | Dashboard and exported totals reconcile against fixtures; scheduled jobs are idempotent and scoped; evidence review changes retain their history; report delivery is opt-in and permission checked |
+| 7. Ingestion and operational reliability | Live transport event IDs and duplicate suppression, ingestion/upload limits, camera last-seen and queue/failure health, retention dry-run tooling, backup/restore commands and a documented recovery procedure | Duplicate/restarted live requests cannot create duplicate records; bounded workload checks expose latency/backlog; a Docker restore drill verifies records, evidence references and issued PDFs; retention previews identify protected records without deleting them |
+| 8. Evaluation and release verification | Reproducible labelled-clip evaluation runner and report format for detection, OCR, tracking and checkpoint counts; basic confidence/quality summaries; browser workflow tests; integrated backend regression and frontend build; maintained setup/API/status docs | Synthetic fixtures validate the evaluation pipeline only; real accuracy is reported only when approved labelled data exists; all release checks run against the final integrated revision and limitations are recorded |
+
+The policy editor stores proposed institutional rules; its existence does not approve them. Preserve the current prototype evaluation as an explicitly labelled demonstration/shadow path where needed for compatibility. Do not supply a replacement legal threshold or fine without an approved policy. Physical device credentials and trustworthy capture clocks remain distinct from account-based camera registration and transport deduplication.
+
+### Implementation order and checkpoints
+
+1. **Baseline and contracts:** Record the current schema and full Docker regression baseline; take a database/evidence backup; define incident identity, decision versions, submitter access and delivery states. Use additive migrations and preserve existing IDs and API compatibility where needed.
+2. **Incident-to-case core:** Complete packages 1-2 and the core review workspace. Integrate source correction and evidence history before adding new dispatch paths. Verify the repeated-sighting defect, stale approvals and historical case compatibility at this checkpoint.
+3. **Complete staff and submitter workflows:** Add explanations/disputes, scoped delegation and formal outbox delivery. Test the full normal/disputed/corrected case lifecycle with a local mail sink and restricted test identities.
+4. **Operational closure:** Finish reporting, scheduling, live retry protection, health visibility and evaluation tooling. Perform a restore drill and bounded workload checks with declared inputs and measured results.
+5. **Final integrated acceptance:** Run the complete backend suite, schema checks, frontend build and browser workflows on the same final revision. Fix integration failures, then update module evidence and rescore each requirement group individually. Remove temporary sprint documentation only after its completed outcomes and remaining gaps are captured in this maintained status file.
+
+These checkpoints belong to one expanded milestone. Foundational schema, policy and access decisions precede dependent UI, case and notification changes; increasing scope does not remove those dependencies.
+
+### Definition of done
+
+- A normal reviewed incident, an uncertain observation, a dismissed incident, a disputed case and a later source correction each have a complete tested UI/API path.
+- Grouping, review and eligibility use stable incident identity. Repeat frames, overlapping rules and transport retries do not inflate incidents, cases or notifications.
+- Pending/dismissed incidents and insufficient-time/source observations cannot become eligible confirmed incidents. A grouping/source/policy change invalidates affected reviews and approval fingerprints before any formal action.
+- Every sensitive transition checks actor, department/delegation, current version and evidence basis, and records an attributable reason. Direct submitters can access only their invited case surface; independent approval remains enforced.
+- Formal delivery has durable attempts, controlled retries and explicit uncertain outcomes. External sending remains disabled unless separately configured and authorized; no real notices are sent by acceptance tests.
+- Historical observations, issued PDFs and case audit history remain intact. Existing evidence edits gain review history without pretending missing historical events can be reconstructed.
+- Reporting distinguishes observations, incidents, reviewer decisions and issued cases, and exposes relevant freshness and exclusions.
+- Final-revision Docker regression, migration, frontend, browser and restore checks pass. Any test not run, missing dataset or external dependency is named rather than marked complete.
+- Documentation contains the actual delivered behavior, final validation results and a requirement-by-requirement score update. No target completion percentage is promised in advance.
+
+### External dependencies and explicitly deferred scope
+
+The sprint aims to finish the bulk of the remaining supervised-workflow software, not all 18 original modules. Institutional VIMS schema/sign-off, approved exception/penalty policy, real camera credentials/clocks, representative labelled footage, operating ownership and pilot acceptance remain external dependencies. Obtain those in parallel; use synthetic/local fixtures where needed and label their limits.
+
+Training/adapting appearance and OCR models, validated automatic cross-camera reidentification, predictive misuse analytics, real payment collection, live institutional connectors without a supplied contract, public infrastructure/TLS deployment without a target environment, and field shadow-operation acceptance are deferred. Evaluation tooling, import contracts and policy controls should make those follow-up tasks easier, but must not be scored as those capabilities being complete.
+
+The earlier audit's field-validation and institutional release phases still apply. A larger software sprint cannot substitute for labelled accuracy measurements, a useful shadow-operation period or institutional acceptance.
 
 ## Manual acceptance test
 
@@ -278,7 +375,8 @@ existing demo passwords unless they were changed: `admin@justmeter.gov` / `admin
    identified test record and remove it only through the application workflow. Check
    the related audit/history view after an action.
 8. **Camera/ANPR/tracking:** If a camera is available, open **Live Camera**, grant
-   browser camera access, scan a consenting test plate and verify the
+   browser camera access and register its department, area, location and permitted
+   administrator account before ingestion. Scan a consenting test plate and verify the
    recognition/evidence/review chain. Keep a vehicle in view for several frames:
    its box should retain a track suffix and **New tracks** should increase once.
    As admin, save a checkpoint line in the tracking panel and move the vehicle-box
@@ -289,6 +387,9 @@ existing demo passwords unless they were changed: `admin@justmeter.gov` / `admin
    confirm a proposed link in the tracking panel. Also submit a test image through
    the mobile scanner. Do not use a real enforcement notice or external notification
    for this acceptance check.
+   Verify uploaded footage displays declared/unknown time and remains review-only
+   after plate acceptance. Re-upload identical bytes/settings and confirm cached
+   replay without additional records; changed camera settings should conflict.
 9. **Movement trail:** Open a registry vehicle in **Digital Twin** and inspect the
    new movement section. Existing sightings should appear in time order. A reviewed
    live track with a checkpoint crossing should add a labelled crossing, and an
@@ -299,6 +400,12 @@ existing demo passwords unless they were changed: `admin@justmeter.gov` / `admin
 10. **Restart persistence:** Run `docker compose restart backend`, sign in again,
    and confirm test data and review history persist. Check `docker compose ps` for a
    healthy backend and database.
+11. **Source-change review:** With isolated test records, import a changed source or
+   confirm coverage and inspect **Authorization source changes** on the dashboard.
+   Compare original findings, rechecks and later source changes. Verify department
+   isolation, required reasons, immutable decisions and stale-review conflicts.
+   Pending/correction-required reviews must block formal actions and dispatch;
+   previously issued documents must remain accessible. Keep external delivery disabled.
 
 The demo account passwords are for local evaluation. Do not expose this setup publicly
 with demo credentials or the local signing secret. Browser camera permissions require
@@ -312,3 +419,30 @@ accuracy.
 - **Partial:** some scoped requirements implemented, with substantial workflow/data/authorization gaps.
 - **Substantial implementation:** at least 80% under this rubric, with explicit remaining gaps.
 - **Complete against scope:** all scored requirements implemented and intended workflow validated. No module currently meets this definition.
+
+
+## Observation provenance increment: 19 November 2026
+
+Historical snapshot: the camera enrollment and identical-upload replay gaps described below were subsequently addressed by the next milestone; physical-device trust and incident grouping remain open.
+
+Live/video ingestion shares ANPR and evidence creation, including context frames without a readable plate. Recorded uploads expose separate capture/receipt/processing metadata and declared/unknown time trust. Manual plate acceptance cannot turn an uploaded observation into compliance, risk, or challan history. Existing live processing remains a server-receipt estimate; trusted camera enrollment is still pending. JSON payload additions require no schema migration or historical backfill.
+
+Validation: 173 backend tests passed through Docker against isolated PostgreSQL, plus a focused seven-test checkpoint/video-time rerun after the final live track-response correction. The frontend TypeScript/Vite production build passed in Docker. Tests use synthetic inputs/stubbed inference; approved labelled footage, browser interaction, model accuracy, and institutional clock/policy acceptance remain pending. Repeat uploads can still create separate review records; durable source replay suppression and passage grouping remain future work. See the [observation contract and labelled-clip procedure](09-01-vehicle-detection-engine.md#observation-provenance-increment-19-november-2026).
+
+
+## Camera registration and video replay milestone: 19 November 2026
+
+Registered camera admission now applies to live/mobile and recorded ingestion. Administrator configuration records department, area, location, coordinates, direction, permitted accounts, active status, revision, and audit history. A durable video ledger suppresses identical uploads, rejects conflicting source settings, and resumes failed/expired processing from atomically saved frames. The frontend includes camera registration and identifies cached replay results without increasing its session totals. Recorded observations remain review-only after plate acceptance.
+
+179 backend tests passed in Docker against isolated PostgreSQL. After a final cached-frame timestamp-order correction, all six camera/replay tests passed again. The frontend TypeScript/Vite build passed. Migration `0011_camera_registry` is applied and `alembic check` reports no pending operations. A pre-migration database backup is stored locally at `data/govtrack-pre-camera-registry-20261119.dump`. Camera registration starts empty; real locations and permitted users must be configured by an administrator.
+
+The API-level upload/evidence/identity-review workflow is covered with synthetic clips and stubbed inference. Browser interaction and accuracy measurements on approved labelled real footage remain pending. Live frame transport deduplication, physical device credentials, trusted clocks, and detection of re-encoded duplicate clips remain future work. See the maintained [camera/replay contract](09-01-vehicle-detection-engine.md#camera-registration-and-replay-control-19-november-2026).
+
+
+## Source-change review milestone: 22 November 2026
+
+Successful source imports and coverage confirmations append reassessments for linked historical observations. The dashboard exposes original/rechecked decisions, later applicable source changes, and immutable reviewer reasons. Same-department Supervisory Officers and Administrators can retain the original decision or request source correction. Source changes invalidate stale reviews and case approval fingerprints. Pending/correction-required reviews block formal actions and notification delivery; archived observations and issued documents remain intact. Existing approvals without source changes retain their prior fingerprints.
+
+Validation: the full 187-test backend regression suite passed in Docker against isolated PostgreSQL. Sixteen targeted source/alert checks passed after the final dispatch race guard, followed by nine source-review checks after the historical-fingerprint compatibility adjustment. The frontend TypeScript/Vite build passed. Migration `0012_source_reassessment` is applied; `alembic check` reports no pending operations. At the 22 November validation, backend/frontend were healthy, the alert worker was recreated with the new guard, and the source-review UI module was served. The application-schema backup is `data/govtrack-pre-source-reassessment-20261122.dump`.
+
+This increment preserves and explains the existing prototype precedence; it does not establish an approved institutional exception catalogue or automatically rewrite past findings. A real VIMS data contract, policy-owner acceptance, source-correction operating procedure, incident grouping, and browser-driven workflow validation remain pending. See [duty/source-change workflow](09-09-duty-slip-verification.md#source-change-review-increment-22-november-2026).

@@ -4,6 +4,7 @@ import {
   VehicleViolationSummary,
   ViolationRecord,
   fetchViolationsSummary,
+  challanRequest,
   snapshotUrl,
 } from '../api/client';
 import { ChallanModal } from '../components/ChallanModal';
@@ -105,7 +106,6 @@ export const ViolationsPage: React.FC<ViolationsPageProps> = ({ onOpenWhatsAppSe
   const totalViolationsCount = violations.reduce((acc, v) => acc + v.total_violations, 0);
   const vehiclesWithWarnings = violations.filter((v) => v.stage_type === 'warning').length;
   const vehiclesWithChallans = violations.filter((v) => v.stage_type === 'challan').length;
-  const totalFineAmount = violations.reduce((acc, v) => acc + (v.fine_amount || 0), 0);
 
   const handleOpenChallan = (v: VehicleViolationSummary) => {
     window.dispatchEvent(new CustomEvent('justmeter:challan', { detail: { vehicleId: v.database_vehicle_id } }));
@@ -131,7 +131,7 @@ export const ViolationsPage: React.FC<ViolationsPageProps> = ({ onOpenWhatsAppSe
             </h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Automated compliance enforcement • 3 Warnings Escalation & 4th Violation E-Challan Rule
+            Recorded compliance findings and evidence for authorized human review
           </p>
         </div>
 
@@ -157,34 +157,15 @@ export const ViolationsPage: React.FC<ViolationsPageProps> = ({ onOpenWhatsAppSe
           </div>
           <div>
             <h2 className="text-xs font-bold text-white uppercase tracking-wider">
-              Enforcement Protocol: 3-Warning Threshold & 4th E-Challan
+              Review status
             </h2>
             <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
-              <strong>Violations 1–3:</strong> Dispatches formal compliance warnings to the assigned officer.
-              <br />
-              <strong>Violation 4+:</strong> Creates a draft for evidence review and officer approval before issuance (prototype fine: PKR 2,500 base + PKR 1,000/extra).
+              Recorded sightings are not independent incidents or proof of misuse. A supervisor can review an observation as an incident; formal case eligibility remains disabled until an institutional policy is approved.
             </p>
           </div>
         </div>
 
-        {/* Step Escalation Pills */}
-        <div className="flex items-center gap-1.5 flex-wrap shrink-0 font-mono text-[11px]">
-          <span className="px-2.5 py-1 rounded-lg bg-yellow-500/15 text-yellow-300 border border-yellow-500/30 font-semibold">
-            1. Warning #1
-          </span>
-          <span className="text-slate-600">→</span>
-          <span className="px-2.5 py-1 rounded-lg bg-orange-500/15 text-orange-300 border border-orange-500/30 font-semibold">
-            2. Warning #2
-          </span>
-          <span className="text-slate-600">→</span>
-          <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/40 font-semibold">
-            3. Final Warning
-          </span>
-          <span className="text-slate-600">→</span>
-          <span className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-black shadow-lg shadow-rose-600/30 animate-pulse">
-            4. E-Challan
-          </span>
-        </div>
+        <div className="text-xs text-slate-400">Incident review is available from each observation's history.</div>
       </div>
 
       {/* KPI Overview Cards */}
@@ -201,40 +182,40 @@ export const ViolationsPage: React.FC<ViolationsPageProps> = ({ onOpenWhatsAppSe
           <p className="text-[10px] text-slate-400 mt-1">Across all spotted vehicles</p>
         </div>
 
-        {/* Card 2: Vehicles on Warnings (1-3) */}
+        {/* Card 2: Vehicles with recorded observations */}
         <div className="glass-card p-4 rounded-xl border border-slate-800">
           <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Warning Stage (1–3)</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Recorded findings</span>
             <Info size={16} className="text-amber-400" />
           </div>
           <div className="text-2xl font-black font-mono text-amber-300">
             {vehiclesWithWarnings}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Notices issued to officers</p>
+          <p className="text-[10px] text-slate-400 mt-1">Grouped by recorded sighting count</p>
         </div>
 
-        {/* Card 3: Challans Issued (4+) */}
+        {/* Card 3: Existing formal cases */}
         <div className="glass-card p-4 rounded-xl border border-slate-800">
           <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Challan Eligible (4+)</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider">4+ findings (legacy grouping)</span>
             <ShieldAlert size={16} className="text-rose-500" />
           </div>
           <div className="text-2xl font-black font-mono text-rose-400">
             {vehiclesWithChallans}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Officer case review required</p>
+          <p className="text-[10px] text-slate-400 mt-1">Count-based summary, not case eligibility</p>
         </div>
 
         {/* Card 4: Total Fines Levied */}
         <div className="glass-card p-4 rounded-xl border border-slate-800">
           <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Proposed Fines</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Unapproved estimate</span>
             <DollarSign size={16} className="text-emerald-400" />
           </div>
           <div className="text-2xl font-black font-mono text-emerald-300">
-            PKR {totalFineAmount.toLocaleString()}
+            Not applicable
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Estimates before case approval</p>
+          <p className="text-[10px] text-slate-400 mt-1">No approved penalty schedule is configured</p>
         </div>
       </div>
 
@@ -287,7 +268,7 @@ export const ViolationsPage: React.FC<ViolationsPageProps> = ({ onOpenWhatsAppSe
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent'
             }`}
           >
-            <span>Warnings (1–3)</span>
+            <span>Up to 3 findings</span>
             <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500/30 text-amber-200 font-mono">
               {vehiclesWithWarnings}
             </span>
@@ -304,7 +285,7 @@ export const ViolationsPage: React.FC<ViolationsPageProps> = ({ onOpenWhatsAppSe
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent'
             }`}
           >
-            <span>Challan Eligible (4+)</span>
+            <span>4+ findings (legacy grouping)</span>
             <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-500/30 text-rose-200 font-mono">
               {vehiclesWithChallans}
             </span>
@@ -362,7 +343,7 @@ export const ViolationsPage: React.FC<ViolationsPageProps> = ({ onOpenWhatsAppSe
                   <th>Department & ID</th>
                   <th>Assigned Officer</th>
                   <th>Escalation Level</th>
-                  <th>Proposed Fine</th>
+                  <th>Legacy estimate</th>
                   <th>Latest Incident</th>
                   <th className="text-center min-w-[320px]">Enforcement Actions</th>
                 </tr>
@@ -475,7 +456,7 @@ export const ViolationsPage: React.FC<ViolationsPageProps> = ({ onOpenWhatsAppSe
                       <td>
                         {isChallan ? (
                           <div className="font-mono font-bold text-rose-400 text-xs">
-                            PKR {v.fine_amount.toLocaleString()}
+                            Not an approved amount
                           </div>
                         ) : (
                           <span className="text-[11px] font-mono text-slate-400">
@@ -630,7 +611,7 @@ export const ViolationsPage: React.FC<ViolationsPageProps> = ({ onOpenWhatsAppSe
           <div className="flex items-center justify-between w-full gap-3">
             <div className="text-xs text-slate-400">
               Total Recorded Violations:{' '}
-              <strong className="text-rose-400">{historyVehicle?.total_violations}</strong>
+                  <strong className="text-rose-400">{historyVehicle?.total_violations}</strong>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -751,6 +732,17 @@ export const ViolationsPage: React.FC<ViolationsPageProps> = ({ onOpenWhatsAppSe
                     <ExternalLink size={10} />
                   </a>
                 </div>
+              )}
+              {canTakeEnforcementAction && record._sighting_id != null && (
+                <button type="button" className="h-8 px-3 rounded-lg border border-sky-500/40 text-sky-300 text-xs"
+                  onClick={async () => {
+                    try {
+                      await challanRequest('/incidents', { sighting_ids: [record._sighting_id] });
+                      window.dispatchEvent(new CustomEvent('justmeter:challan'));
+                    } catch (err) {
+                      setError((err as Error).message);
+                    }
+                  }}>Open incident review for this observation</button>
               )}
             </div>
           ))}

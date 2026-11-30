@@ -84,6 +84,8 @@ class VimsStore:
             session.add(AuditEvent(occurred_at=run.occurred_at, actor=actor, action="VIMS_SYNC_" + run.status,
                 entity=f"vims_sync_runs:{run.id}", details={"source": source.name, "batch_id": batch.batch_id,
                     "checksum": checksum, "summary": summary, "error": failure}))
+            if not failure:
+                self._queue_source_reassessments(session, source.id, "VIMS_IMPORT", actor)
             result = run_result(run, source) | {"base_revision": source.revision, "changes": changes}
         if failure:
             raise VimsConflict(failure)

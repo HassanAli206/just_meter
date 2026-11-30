@@ -1,5 +1,7 @@
 # 9.5 VIMS synchronization foundation
 
+> **Original scope target: 9.5 VIMS Synchronization.** Scope v2 remains a proposal pending supervisor and FYP committee review. The existing offline exchange does not establish institutional schema acceptance or an authorized live connector; preserve source and import limitations.
+
 Implemented 7 October 2026. This milestone provides a versioned offline JSON adapter and relational source records. It is not a connection to an institutional VIMS deployment. Source-specific API authentication, periodic database reads and read-only view adapters still require the institution's schema and access details.
 
 ## Workflow

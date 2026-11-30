@@ -9,7 +9,8 @@ from sqlalchemy import and_, func, or_, select
 
 from .challan_pdf import render_issued_challan
 from .config import get_local_now, settings
-from .db_models import AuditEvent, Challan, ChallanEvent, Detection, Evidence, Sighting, Vehicle
+from .db_models import (AuditEvent, Challan, ChallanEvent, Detection, Evidence, Sighting, Vehicle,
+                        ReviewIncident, ReviewIncidentSighting, ReviewIncidentEvent)
 from .db_records import normalized
 from .duty_verification import moment
 from .access import scoped_department
@@ -27,6 +28,79 @@ def fingerprint(snapshot):
 
 
 class ChallanStore:
+    def _incident_detail(self, session, incident):
+        links = list(session.scalars(select(ReviewIncidentSighting).where(
+            ReviewIncidentSighting.incident_id == incident.id).order_by(ReviewIncidentSighting.id)))
+        sightings = [session.get(Sighting, link.sighting_id) for link in links]
+        return {"id": incident.id, "reference": incident.reference, "vehicle_id": incident.vehicle_id,
+            "department_id": incident.department_id, "status": incident.status, "version": incident.version,
+            "created_at": iso(incident.created_at), "created_by": incident.created_by,
+            "decided_at": iso(incident.decision_at), "decided_by": incident.decided_by, "reason": incident.reason,
+            "sightings": [{"id": row.id, "observed_at": iso(row.observed_at), "status": row.status,
+                "criteria": row.payload.get("violation_criteria"), "time_trust": row.payload.get("time_trust", "UNKNOWN")}
+                for row in sightings if row],
+            "history": [{"actor": e.actor, "action": e.action, "at": iso(e.occurred_at), "details": e.details}
+                for e in session.scalars(select(ReviewIncidentEvent).where(
+                    ReviewIncidentEvent.incident_id == incident.id).order_by(ReviewIncidentEvent.id))]}
+
+    def create_incident(self, sighting_ids, actor):
+        with self._lock as session:
+            ids = sorted(set(sighting_ids))
+            if not ids or len(ids) != len(sighting_ids):
+                raise ValueError("Provide unique sighting IDs")
+            rows = list(session.scalars(select(Sighting).where(Sighting.id.in_(ids)).order_by(Sighting.id)))
+            if len(rows) != len(ids) or any(r.status != "VIOLATION" or r.vehicle_id is None for r in rows):
+                raise ValueError("Only linked vehicle violation sightings can be grouped")
+            if len({r.vehicle_id for r in rows}) != 1 or len({r.department_id for r in rows}) != 1:
+                raise ValueError("An incident must have one vehicle and department")
+            if any(session.scalar(select(ReviewIncidentSighting.id).where(ReviewIncidentSighting.sighting_id == r.id)) for r in rows):
+                raise ValueError("A sighting is already assigned to an incident")
+            now = get_local_now()
+            row = ReviewIncident(reference=f"INC-{now.year}-{uuid4().hex[:12].upper()}", vehicle_id=rows[0].vehicle_id,
+                department_id=rows[0].department_id, status="PENDING", version=1, created_at=now,
+                created_by=actor, basis={"sighting_ids": ids, "policy_status": "UNAPPROVED"})
+            session.add(row); session.flush()
+            for sighting in rows:
+                session.add(ReviewIncidentSighting(incident_id=row.id, sighting_id=sighting.id))
+            session.add(ReviewIncidentEvent(incident_id=row.id, occurred_at=now, actor=actor, action="CREATED",
+                details={"sighting_ids": ids}))
+            session.flush()
+            return self._incident_detail(session, row)
+
+    def list_incidents(self, status=None, limit=50, offset=0):
+        with self._lock as session:
+            q = select(ReviewIncident)
+            if status:
+                q = q.where(ReviewIncident.status == status)
+            total = session.scalar(select(func.count()).select_from(q.subquery()))
+            rows = list(session.scalars(q.order_by(ReviewIncident.id.desc()).limit(limit).offset(offset)))
+            return {"total": total, "items": [self._incident_detail(session, row) for row in rows]}
+
+    def decide_incident(self, incident_id, decision, expected_version, reason, actor):
+        if decision not in {"CONFIRMED", "DISMISSED"}:
+            raise ValueError("Decision must be CONFIRMED or DISMISSED")
+        if len(reason.strip()) < 10:
+            raise ValueError("A reason of at least 10 characters is required")
+        with self._lock as session:
+            incident = session.get(ReviewIncident, incident_id)
+            if not incident:
+                raise LookupError("Incident not found")
+            if incident.version != expected_version or incident.status != "PENDING":
+                raise ValueError("Incident changed; refresh before reviewing")
+            links = list(session.scalars(select(ReviewIncidentSighting).where(ReviewIncidentSighting.incident_id == incident.id)))
+            sightings = [session.get(Sighting, link.sighting_id) for link in links]
+            if decision == "CONFIRMED" and (not sightings or any(
+                    s.status != "VIOLATION" or s.payload.get("time_trust") in {"UNKNOWN", "DECLARED"}
+                    or s.payload.get("source_type") == "RECORDED_VIDEO" for s in sightings)):
+                raise ValueError("Untrusted-time and review-only observations cannot be confirmed as incidents")
+            now = get_local_now()
+            incident.status, incident.version = decision, incident.version + 1
+            incident.decision_at, incident.decided_by, incident.reason = now, actor, reason.strip()
+            incident.basis = {**incident.basis, "policy_status": "UNAPPROVED", "decision_version": incident.version}
+            session.add(ReviewIncidentEvent(incident_id=incident.id, occurred_at=now, actor=actor,
+                action=decision, details={"reason": reason.strip(), "version": incident.version}))
+            return self._incident_detail(session, incident)
+
     def _challan_history(self, session, sighting):
         if sighting.vehicle_id is None or sighting.observed_at is None or sighting.status != "VIOLATION":
             return []
@@ -46,18 +120,26 @@ class ChallanStore:
         if existing_id:
             return session.get(Challan, existing_id)
         history = self._challan_history(session, sighting)
+        # Preserve the original prototype's fourth-observation draft trigger.
+        # This threshold and amount are implementation assumptions, not rules
+        # stated in the original scope document or approved departmental policy.
         if len(history) < 4:
+            return None
+        try:
+            self.assert_source_reviews_clear(session, history)
+        except ValueError:
             return None
         now = get_local_now()
         case = Challan(reference=f"CHL-{now.year}-{uuid4().hex[:12].upper()}",
             department_id=sighting.department_id if all(row.department_id == sighting.department_id for row in history) else None,
             vehicle_id=sighting.vehicle_id, sighting_id=sighting.id, status="DRAFT", version=1,
-            fine_amount=2500 + (len(history) - 4) * 1000, created_at=now, created_by=actor, prepared_by=actor, snapshot={})
+            fine_amount=2500 + (len(history) - 4) * 1000, created_at=now,
+            created_by=actor, prepared_by=actor, snapshot={})
         session.add(case)
         session.flush()
         case.snapshot = self._challan_snapshot(session, case)
         self._challan_log(session, case, actor, "CREATED", {"status": "DRAFT", "fine_amount": case.fine_amount,
-            "sighting_id": sighting.id, "policy": "Prototype: 4th and later confirmed observations; 2500 + 1000 per additional observation"})
+            "sighting_id": sighting.id, "trigger": "prototype fourth-and-later confirmed observation"})
         return case
 
     def create_challan_draft(self, vehicle_id, actor):
@@ -69,7 +151,7 @@ class ChallanStore:
                 .order_by(Sighting.observed_at.desc(), Sighting.id.desc()).limit(1))
             case = self._ensure_challan_draft(session, sighting, actor) if sighting else None
             if case is None:
-                raise ValueError("At least four confirmed, dated violations are required")
+                raise ValueError("At least four confirmed, dated violations are required by the current prototype rule")
             return self._challan_detail(session, case)
 
     def _challan_snapshot(self, session, case):
@@ -80,7 +162,8 @@ class ChallanStore:
         recognition_ids = select(Detection.recognition_id).join(Sighting, Sighting.detection_id == Detection.id).where(Sighting.id.in_(ids))
         evidence = list(session.scalars(select(Evidence).where(or_(Evidence.sighting_id.in_(ids),
             and_(Evidence.sighting_id.is_(None), Evidence.recognition_id.in_(recognition_ids)))).order_by(Evidence.id)))
-        return {"image_policy": "plate_crop", "plate_number": vehicle.plate_number, "vehicle_id": vehicle.vehicle_id,
+        source_reviews = self.source_review_context(session, history)
+        return {**({"source_reviews": source_reviews} if source_reviews else {}), "image_policy": "plate_crop", "plate_number": vehicle.plate_number, "vehicle_id": vehicle.vehicle_id,
             "database_vehicle_id": vehicle.id, "department": sighting.payload.get("department", ""),
             "officer_name": vehicle.officer_name, "officer_phone": vehicle.officer_phone,
             "officer_email": vehicle.officer_email, "charged_sighting_id": sighting.id,
@@ -168,6 +251,8 @@ class ChallanStore:
             allowed, target = transitions[body.action]
             if case.status not in allowed:
                 raise ValueError(f"Cannot {body.action} a {case.status} case")
+            if body.action in {"approve", "issue", "uphold"}:
+                self.assert_source_reviews_clear(session, self._challan_history(session, session.get(Sighting, case.sighting_id)))
             before = case.status
             now = get_local_now()
             if body.action == "reopen":
@@ -238,6 +323,10 @@ class ChallanStore:
                 vehicle = session.get(Vehicle, case.vehicle_id)
                 if normalized(plate) not in {vehicle.normalized_plate, normalized(case.snapshot["plate_number"])}:
                     return None
+                try:
+                    self.assert_source_reviews_clear(session, self._challan_history(session, session.get(Sighting, case.sighting_id)))
+                except ValueError:
+                    return None
                 return deepcopy(case.snapshot) | {"case_id": case.id, "status": case.status,
                     "issued_at": iso(case.issued_at), "due_at": iso(case.due_at), "approved_by": case.approved_by,
                     "issued_by": case.issued_by}
@@ -249,6 +338,10 @@ class ChallanStore:
                 query = query.where(Challan.reference == reference)
             case = session.scalar(query.order_by(Challan.id.desc()).limit(1))
             if case is None:
+                return None
+            try:
+                self.assert_source_reviews_clear(session, self._challan_history(session, session.get(Sighting, case.sighting_id)))
+            except ValueError:
                 return None
             return deepcopy(case.snapshot) | {"case_id": case.id, "status": case.status,
                 "issued_at": iso(case.issued_at), "due_at": iso(case.due_at), "approved_by": case.approved_by,

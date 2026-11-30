@@ -29,6 +29,8 @@ export const ChallansPage: React.FC<{ selection?: ChallanSelection | null }> = (
   const [fine, setFine] = useState('');
   const [recipient, setRecipient] = useState('');
   const [channel, setChannel] = useState<'email' | 'whatsapp_direct'>('email');
+  const [incidents, setIncidents] = useState<{ total: number; items: ReviewIncident[] }>({ total: 0, items: [] });
+  const [incidentReason, setIncidentReason] = useState<Record<number, string>>({});
   useEffect(() => { setVehicleId(selection?.vehicleId); setSelectedId(selection?.caseId); setOffset(0); }, [selection]);
   useEffect(() => {
     const controller = new AbortController();
@@ -45,6 +47,12 @@ export const ChallansPage: React.FC<{ selection?: ChallanSelection | null }> = (
       .then(setCases).catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
   }, [vehicleId, status, offset, refresh]);
+  useEffect(() => {
+    const controller = new AbortController();
+    challanRequest<{ total: number; items: ReviewIncident[] }>('/incidents?limit=50', undefined, controller.signal)
+      .then(setIncidents).catch(e => { if (!controller.signal.aborted) setError(e.message); });
+    return () => controller.abort();
+  }, [refresh]);
   useEffect(() => {
     setDetail(null); setNotes('');
     if (!selectedId) return;
@@ -73,7 +81,7 @@ export const ChallansPage: React.FC<{ selection?: ChallanSelection | null }> = (
   const snapshot = detail?.status === 'DRAFT' ? detail.review_snapshot : detail?.snapshot;
   return <div className="p-4 sm:p-6 space-y-5">
     <header><h1 className="text-2xl font-bold">Digital Challan Register</h1>
-      <p className="text-sm text-slate-400">Draft, independent approval, issuance and appeal history. Four confirmed violations establish eligibility; issuance requires officer action.</p></header>
+      <p className="text-sm text-slate-400">Review draft challans, evidence, approvals, issuance, appeals and delivery. The fourth-observation trigger and fine formula are prototype assumptions, not rules specified by the original scope or confirmed departmental policy.</p></header>
     {error && <p role="alert" className="rounded-lg bg-red-950/40 text-red-300 p-3">{error}</p>}
     {notice && <p role="status" className="text-emerald-300">{notice}</p>}
     <div className={`${box} grid sm:grid-cols-2 gap-3`}>
@@ -84,11 +92,11 @@ export const ChallansPage: React.FC<{ selection?: ChallanSelection | null }> = (
       <label className="text-sm">Status<select className={input} value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }}>
         <option value="">All statuses</option>{['DRAFT', 'APPROVED', 'ISSUED', 'APPEALED', 'UPHELD', 'CANCELLED', 'REJECTED'].map(s => <option key={s}>{s}</option>)}</select></label>
       <div className="flex flex-wrap gap-2 items-end"><button className={button} disabled={busy} onClick={() => setRefresh(v => v + 1)}>Refresh</button>
-        {writable && <button className={button} disabled={!vehicleId || busy} onClick={() => void perform(async () => {
+        {writable && vehicleId && <button className={button} disabled={busy} onClick={() => void perform(async () => {
           const result = await challanRequest<ChallanCase>('', { vehicle_id: vehicleId });
-          setSelectedId(result.id); setNotice('Draft opened for the latest eligible observation.');
-        })}>Create / open latest draft</button>}</div>
-      <p className="text-xs text-slate-400 sm:col-span-2">New eligible detections create drafts automatically. Use the button for existing historical observations. The prototype fine starts at PKR 2,500 with PKR 1,000 per additional observation; a draft amendment requires a recorded reason.</p>
+          setSelectedId(result.id); setNotice(`Draft ${result.reference} opened.`);
+        })}>Create / open draft</button>}</div>
+      <p className="text-xs text-slate-400 sm:col-span-2">The current prototype opens a draft after four confirmed, dated observations. Independent officer review, verified evidence and approval are still required before issuance. The threshold and fine formula need supervisor/committee and departmental validation before being presented as authoritative.</p>
     </div>
     <div className="grid lg:grid-cols-[280px_minmax(0,1fr)] gap-5">
       <aside className={box}><p>{cases.total} cases</p>
@@ -110,10 +118,17 @@ export const ChallansPage: React.FC<{ selection?: ChallanSelection | null }> = (
             {detail.issued_at && <p className="text-sm">Issued: {new Date(detail.issued_at).toLocaleString()} · Due: {new Date(detail.due_at!).toLocaleString()}</p>}
             {detail.document_sha256 && (user?.role === 'Administrator' || detail.snapshot.image_policy === 'plate_crop') && <><a className="text-sky-400 underline" href={authenticatedResourceUrl(`/api/challans/${detail.id}/pdf`)} target="_blank" rel="noreferrer">Open original issued PDF</a>
               <p className="text-xs text-slate-400 break-all">Archived PDF SHA-256: {detail.document_sha256}</p></>}
+            {detail.review_snapshot?.source_reviews?.some(r => r.stale || r.status !== "KEEP_ORIGINAL") && <p className="text-amber-300 text-sm">Authorization source review is unresolved. Open the dashboard source-change queue before formal action. Archived documents remain available.</p>}
             {detail.changed_since_approval && <p className="text-amber-300 text-sm">Current case inputs differ from the approval snapshot. The original issued document remains in the archive. Review the discrepancy before further action.</p>}
           </div>
           <div className={box}><h3 className="font-semibold">{detail.status === 'DRAFT' ? 'Current review evidence' : 'Approval snapshot'}</h3>
-            {snapshot.violations_history.map((v, index) => <p key={index} className="text-xs">{String(v.timestamp || '')} · {String(v.plate_number || '')} · {String(v.violation_criteria || '')}</p>)}
+            {snapshot.violations_history.map((v, index) => <div key={index} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 py-2 text-xs">
+              <span>{String(v.timestamp || '')} · {String(v.plate_number || '')} · {String(v.violation_criteria || '')} · observation #{String(v.id || '')}</span>
+              {writable && v.id != null && <button className={button} disabled={busy} onClick={() => void perform(async () => {
+                await challanRequest('/incidents', { sighting_ids: [Number(v.id)] });
+                setNotice(`Observation #${String(v.id)} added to the incident review queue.`);
+              })}>Open incident review</button>}
+            </div>)}
             {!snapshot.evidence.length && <p className="text-amber-300">No linked evidence. Approval requires verified evidence for the charged observation.</p>}
             {snapshot.evidence.map(e => <div key={e.id} className="border-t border-slate-800 pt-2 text-sm"><p>{e.evidence_id} · {e.review_status}</p>
               {(user?.role === 'Administrator' || e.plate_crop) && <a className="text-sky-400 underline" href={snapshotUrl(user?.role === 'Administrator' ? e.full_image : e.plate_crop!)} target="_blank" rel="noreferrer">Review archived {user?.role === 'Administrator' ? 'image' : 'plate crop'}</a>}<p className="text-xs break-all text-slate-500">{e.full_image_sha256}</p></div>)}
@@ -147,5 +162,30 @@ export const ChallansPage: React.FC<{ selection?: ChallanSelection | null }> = (
         </>}
       </section>
     </div>
+    <section className={box}>
+      <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">Incident review queue</h2>
+        <button className={button} disabled={busy} onClick={() => setRefresh(v => v + 1)}>Refresh queue</button></div>
+      <p className="text-xs text-slate-400">A confirmed incident records a human review of its linked observations; it does not by itself authorize a penalty.</p>
+      {!incidents.items.length && <p className="text-sm text-slate-400">No incidents are recorded.</p>}
+      {incidents.items.map(incident => <article key={incident.id} className="rounded-lg border border-slate-800 p-3 space-y-2">
+        <div className="flex flex-wrap justify-between gap-2"><strong>{incident.reference} · {incident.status}</strong><span className="text-xs text-slate-400">Vehicle #{incident.vehicle_id} · {incident.sightings.length} observation(s) · v{incident.version}</span></div>
+        <ul className="text-xs text-slate-400">{incident.sightings.map(s => <li key={s.id}>#{s.id} · {s.observed_at || 'time unknown'} · {s.criteria || 'criteria unavailable'} · {s.time_trust}</li>)}</ul>
+        {incident.reason && <p className="text-sm">Review reason: {incident.reason}</p>}
+        {incident.status === 'PENDING' && supervisor && <div className="flex flex-wrap gap-2">
+          <input className={input} aria-label={`Reason for incident ${incident.reference}`} placeholder="Reason (at least 10 characters)" value={incidentReason[incident.id] || ''}
+            onChange={e => setIncidentReason(v => ({ ...v, [incident.id]: e.target.value }))} />
+          {(['CONFIRMED', 'DISMISSED'] as const).map(decision => <button key={decision} className={button} disabled={busy || (incidentReason[incident.id] || '').trim().length < 10}
+            onClick={() => void perform(async () => { await challanRequest(`/incidents/${incident.id}/decision`, {
+              decision, expected_version: incident.version, reason: incidentReason[incident.id],
+            }); setNotice(`Incident ${incident.reference} ${decision.toLowerCase()}.`); })}>{decision === 'CONFIRMED' ? 'Confirm incident' : 'Dismiss incident'}</button>)}
+        </div>}
+      </article>)}
+    </section>
   </div>;
 };
+
+interface ReviewIncident {
+  id: number; reference: string; vehicle_id: number; status: 'PENDING' | 'CONFIRMED' | 'DISMISSED';
+  version: number; reason: string | null;
+  sightings: { id: number; observed_at: string | null; criteria: string | null; time_trust: string }[];
+}

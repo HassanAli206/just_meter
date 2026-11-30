@@ -57,6 +57,22 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  alert-worker:
+    image: just_meter-backend
+    command: python -m backend.alert_worker
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://just_meter:${POSTGRES_PASSWORD:-just-meter-local-demo}@db:5432/just_meter
+      ALERT_DELIVERY_ENABLED: ${ALERT_DELIVERY_ENABLED:-false}
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
   mobile-tunnel:
     profiles: [mobile]
     image: node:20-alpine

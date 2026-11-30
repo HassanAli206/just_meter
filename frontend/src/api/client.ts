@@ -19,6 +19,7 @@ export interface ComplianceRuleResult {
 }
 
 export interface SpottedVehicle {
+  _sighting_id?: number;
   _record_key?: string;
   duty_verification?: DutyVerification | null;
   risk_policy_version?: number | string;
@@ -139,6 +140,7 @@ export interface SystemStats {
 
 export interface TwinReference { id?: number; plate?: string; sighting_key?: string; evidence_key?: string }
 export interface ChallanSnapshot {
+  source_reviews?: { id: number; status: string; stale: boolean }[];
   image_policy?: string;
   plate_number: string; department: string; total_violations: number;
   violations_history: Record<string, unknown>[];
@@ -883,6 +885,7 @@ export async function analyzeCameraFrame(formData: FormData): Promise<LiveFrameD
 }
 
 export interface VideoAnalysisResult {
+  replayed?: boolean;
   source_type: 'RECORDED_VIDEO';
   camera_id: string;
   camera_area: string;
@@ -983,6 +986,11 @@ export async function analyzeRecordedVideo(formData: FormData): Promise<VideoAna
 }
 
 export interface PlateRecognitionRecord {
+  captured_at?: string;
+  received_at?: string;
+  time_trust?: string;
+  source_type?: string;
+  source_trust?: string;
   recognition_id: string;
   detection_event_id: string;
   timestamp: string;
@@ -1043,6 +1051,11 @@ export type EvidenceReviewStatus = 'CAPTURED' | 'UNDER_REVIEW' | 'VERIFIED';
 export type EvidenceCaseStatus = 'UNASSIGNED' | 'ATTACHED_TO_VIOLATION' | 'ATTACHED_TO_CHALLAN';
 
 export interface EvidenceRecord {
+  captured_at?: string;
+  received_at?: string;
+  time_trust?: string;
+  source_type?: string;
+  source_trust?: string;
   duty_verification?: DutyVerification | null;
   evidence_id: string;
   detection_event_id: string;
@@ -1178,3 +1191,31 @@ export const saveRiskPolicy = (policy: RiskPolicy) => riskRequest<RiskPolicy>('p
   body: JSON.stringify({ expected_version: policy.version, config: policy.config }),
 });
 export const acknowledgeRiskTask = (id: number) => riskRequest(`tasks/${id}/acknowledge`, { method: 'PATCH' });
+
+export interface SupervisoryAlert {
+  id: number; task_id: number; sighting_id: number; department_id: number;
+  status: 'QUEUED' | 'SENDING' | 'SENT' | 'RETRY' | 'BLOCKED' | 'UNCERTAIN' | 'SUPPRESSED';
+  channel: 'email'; attempts: number; recipient_email: string;
+  plate_number: string; department: string; observed_at: string;
+  risk_level: string; risk_score: number; violation_criteria: string;
+  created_at: string; next_attempt_at: string; sent_at: string | null;
+  acknowledged_at: string | null; acknowledged_by: string | null;
+  superseded_at: string | null; last_error: string;
+}
+
+async function alertRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE}/api/alerts${path}`, init);
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(typeof payload.detail === 'string' ? payload.detail : 'Alert request failed');
+  }
+  return response.json();
+}
+
+export const fetchSupervisoryAlerts = (status = 'ALL') =>
+  alertRequest<SupervisoryAlert[]>(`?status=${encodeURIComponent(status)}&limit=100`);
+export const acknowledgeSupervisoryAlert = (id: number) =>
+  alertRequest<SupervisoryAlert>(`/${id}/acknowledge`, { method: 'PATCH' });
+export const retrySupervisoryAlert = (id: number, note: string) =>
+  alertRequest<SupervisoryAlert>(`/${id}/retry`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }) });

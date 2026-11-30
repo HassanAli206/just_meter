@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .access import principal_context
 from .config import get_local_now
-from .db_models import AuditEvent
+from .db_models import AuditEvent, SourceReassessment, SourceReassessmentReview
 
 # Explicit fields prevent secrets, binary images and bulk personal records entering logs.
 FIELDS = {
@@ -39,8 +39,8 @@ def value(item):
 @event.listens_for(Session, "before_flush")
 def record_changes(session, flush_context, instances):
     for item in list(session.deleted) + list(session.dirty):
-        if isinstance(item, AuditEvent):
-            raise ValueError("Audit events cannot be changed or deleted")
+        if isinstance(item, (AuditEvent, SourceReassessment, SourceReassessmentReview)):
+            raise ValueError("Audit and reassessment history cannot be changed or deleted")
     principal = principal_context.get()
     if principal is None:
         return

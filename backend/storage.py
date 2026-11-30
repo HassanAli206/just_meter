@@ -1,4 +1,5 @@
 from __future__ import annotations
+from .observation import FIELDS, provenance, review_only
 
 import hashlib
 import json
@@ -11,8 +12,11 @@ import numpy as np
 
 from .config import get_local_now, settings
 from .database import get_engine, TransactionLock
+from .camera_registry import CameraStore
+from .reconciliation import ReconciliationStore
 from .db_records import Records
 from .risk_store import RiskStore
+from .alert_store import AlertStore
 from .dashboard import DashboardStore
 from .vims_store import VimsStore
 from .duty_store import DutyStore
@@ -91,7 +95,7 @@ def normalize_plate(plate: str) -> str:
     return "".join(char for char in plate.upper() if char.isalnum())
 
 
-class DetectionStore(Records, TrackingStore, MovementStore, RouteStore, VehicleVerificationStore, RiskStore, DashboardStore, VimsStore, DutyStore, DigitalTwinStore, ChallanStore):
+class DetectionStore(ReconciliationStore, CameraStore, Records, TrackingStore, MovementStore, RouteStore, VehicleVerificationStore, RiskStore, AlertStore, DashboardStore, VimsStore, DutyStore, DigitalTwinStore, ChallanStore):
     def __init__(self, engine=None) -> None:
         self.engine = engine if engine is not None else get_engine()
         self._lock = TransactionLock(self.engine)
@@ -119,6 +123,7 @@ class DetectionStore(Records, TrackingStore, MovementStore, RouteStore, VehicleV
         challan_id = (compliance or {}).get("challan_id", "")
         row = {
             "evidence_id": evidence_id,
+            **{key: detection_event.get(key) for key in FIELDS if key in detection_event},
             "detection_event_id": event_id,
             "recognition_id": recognition["recognition_id"],
             "track_id": recognition.get("track_id", ""),
@@ -275,7 +280,7 @@ class DetectionStore(Records, TrackingStore, MovementStore, RouteStore, VehicleV
 
     def save_plate_recognition(
         self, frame: np.ndarray, plate: dict, analysis: dict, detection_event_id: str,
-        camera_id: str, camera_area: str, track_id: str = "",
+        camera_id: str, camera_area: str, track_id: str = "", event: dict | None = None,
     ) -> dict:
         recognition_id = f"ANPR-{uuid4().hex[:12].upper()}"
         now = get_local_now()
@@ -294,6 +299,7 @@ class DetectionStore(Records, TrackingStore, MovementStore, RouteStore, VehicleV
             "camera_id": camera_id,
             "camera_area": camera_area,
             "track_id": track_id,
+            **{key: event.get(key) for key in FIELDS if event and key in event},
             "raw_text": analysis["raw_text"],
             "normalized_text": analysis["normalized_text"],
             "suggested_text": analysis.get("suggested_text") or "",
@@ -359,6 +365,7 @@ class DetectionStore(Records, TrackingStore, MovementStore, RouteStore, VehicleV
         frame_number: int | None = None,
         stream_id: str | None = None,
         max_frame_gap: int = 60,
+        metadata: dict | None = None,
     ) -> dict:
         """Persist boxes and assign per-stream track identities atomically."""
         observed_at = get_local_now()
@@ -367,6 +374,7 @@ class DetectionStore(Records, TrackingStore, MovementStore, RouteStore, VehicleV
         stream_id = stream_id or (camera_id if source_type == "LIVE_FRAME" else f"VIDEO-{uuid4().hex}")
         event = {
             "event_id": f"DET-{uuid4().hex[:12].upper()}",
+            **(metadata or provenance(source_type)),
             "timestamp": observed_at.isoformat(),
             "camera_id": camera_id,
             "camera_area": camera_area,
@@ -525,6 +533,8 @@ class DetectionStore(Records, TrackingStore, MovementStore, RouteStore, VehicleV
         normalized = normalize_plate(plate["plate_number"])
         record_key = plate.get("recognition_id") or uuid4().hex
         recognition = self.get_plate_recognition(plate.get("recognition_id", ""))
+        if recognition and review_only(recognition):
+            return False, "Capture time/source is unverified; observation remains review-only"
         camera_id = (recognition or {}).get("camera_id") or camera_area
         with self._lock as session:
             recognition_pk = self._lookup(session, Recognition, plate.get("recognition_id"))
@@ -779,7 +789,8 @@ class DetectionStore(Records, TrackingStore, MovementStore, RouteStore, VehicleV
         with self._lock as session:
             sightings = []
             for row in session.scalars(select(Sighting).order_by(Sighting.id)):
-                sightings.append(dict(row.payload) | {"_vehicle_database_id": row.vehicle_id, "status": row.status})
+                sightings.append(dict(row.payload) | {"_sighting_id": row.id,
+                    "_vehicle_database_id": row.vehicle_id, "status": row.status})
 
             approved_map: dict[str, dict] = {}
             with self._lock:

@@ -1,5 +1,7 @@
 # 9.11 Movement Intelligence Engine
 
+> **Original scope target: 9.11 Movement Intelligence.** Scope v2 remains a proposal pending supervisor and FYP committee review. Route/deviation labels are review-only prototype outputs; they do not prove continuous travel, current location, possession, or misuse.
+
 The Digital Twin orders three evidence types by observation time:
 
 - **Registry-linked sighting:** an existing sighting with a foreign key to the vehicle. The status and camera are shown as recorded.

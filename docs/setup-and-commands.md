@@ -1,5 +1,7 @@
 # Basic Setup and Commands
 
+> **Active project scope:** the original 18-module scope document remains the target. [Scope v2](GovTrack_SGAD_Revised_Scope_v2.md) is a proposal pending supervisor and FYP committee review. These commands run the existing academic prototype. Demo accounts, local Compose, and registered browser accounts are not operational S&GAD authorization or deployment controls.
+
 For a fresh clone, start with the repository-root [Developer setup](../DEVELOPER_SETUP.md). The commands below include notes from the original demo machine; use your own `.env` port values.
 
 ## Purpose
@@ -18,6 +20,7 @@ Docker Desktop and Docker Compose are the only required runtime dependencies. Po
 | API documentation | <http://localhost:8000/docs> | Interactive Swagger documentation |
 | Laptop/mobile scanner page | <http://localhost:8000> | Direct camera capture page |
 | WhatsApp bridge | <http://localhost:5005> | Optional WhatsApp session and dispatch service |
+| Alert worker | No host port | PostgreSQL-backed supervisory email queue; external delivery is disabled until configured |
 | Mobile HTTPS scanner | URL printed by optional `mobile-tunnel` service | HTTPS tunnel for mobile camera permission |
 
 The addresses above use project defaults. Set local overrides in your ignored `.env` if those ports are unavailable. Start the optional tunnel with `docker compose --profile mobile up -d mobile-tunnel`, copy its HTTPS URL into `MOBILE_SCANNER_URL`, and recreate the frontend service.
@@ -26,9 +29,11 @@ The public tunnel works only while the computer, Docker Desktop, backend, and `m
 
 After login, **Overview** opens the executive dashboard. Use date and department filters to inspect activity, expand daily counts, and open the operational logs. See [module 9.13](modules/09-13-executive-dashboard.md) for metric definitions and alert permissions.
 
+The Overview also shows [automatic supervisory alerts](modules/automated-supervisory-alerts.md). The `alert-worker` container is started by Compose, but it does not contact email recipients until `ALERT_DELIVERY_ENABLED=true` is set in the local `.env` and the worker is recreated.
+
 The **VIMS** tab provides offline import preview/apply for administrators, with imported department, vehicle, driver, assignment and duty-slip records plus synchronization history. See [module 9.5](modules/09-05-vims-synchronization.md) for the exchange contract, APIs and Docker CLI commands. Its fictional sample is not automatically imported.
 
-Under **VIMS → Duty verification**, administrators can confirm complete source coverage after reviewing an import. New detections then check capture-time assignments, active duty periods and approved areas. Administrators and Supervisory Officers resolve destination/purpose questions using evidence. Missing or stale source coverage returns REVIEW, while independent confirmed area/hour violations remain actionable. See [module 9.9](modules/09-09-duty-slip-verification.md) for setup and APIs.
+Under **VIMS → Duty verification**, administrators can confirm source coverage after reviewing an import. The current prototype checks capture-time assignments, duty periods and configured areas. Missing or stale source coverage returns REVIEW. These generic rule outputs are not approved S&GAD policy findings or authority to take adverse action; see [the duty module's limitations](modules/09-09-duty-slip-verification.md).
 
 ## Demo credentials
 
@@ -281,7 +286,7 @@ See [module 9.6](modules/09-06-vehicle-digital-twin.md) for API parameters, code
 
 ### Digital Challan
 
-Open **Challans** or **Open Cases** from Violations. Fourth-and-later confirmed observations create drafts. An officer can also create/open a historical draft for a selected vehicle. Verify the charged observation's evidence in the Evidence screen, then have another authorized reviewer approve the case. Issuance archives a fixed PDF; appeal, uphold/cancel and delivery actions are retained in case history and the Digital Twin.
+Open **Challans** to review cases and the incident queue. Select a vehicle and choose **Create / open draft** when the prototype's four-observation threshold is met. This threshold and its fine formula are implementation assumptions; they are not specified by the original scope or confirmed departmental procedure. Evidence review and independent approval remain separate steps. Existing PDFs and case actions remain available in the workflow.
 
 The backend applies migration `0004_challans` at startup. Use the build/test/start commands above. No existing observations are automatically issued as penalties by the migration. Notification providers must be configured to send; no payment/banking integration is included. See [module 9.15](modules/09-15-digital-challan.md) for role separation and the exact APIs.
 

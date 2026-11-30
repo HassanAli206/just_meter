@@ -1,6 +1,8 @@
 # GovTrack AJK / Just Meter
 
-Prototype government fleet monitoring system with camera ingestion, vehicle detection and ANPR, registry and offline VIMS data, compliance review, evidence, challans, reports, and role-based access. The frontend is React/Vite, the API is FastAPI, and PostgreSQL stores application records.
+GovTrack is an academic prototype for **Government Vehicle Monitoring and Compliance**. It combines vehicle detection, tracking, ANPR, registry verification, compliance/risk review, movement intelligence, evidence management, digital challans, reporting and role-based access. Camera observations support human review; a sighting alone does not establish a person's liability. The application uses React/Vite, FastAPI, PostgreSQL, and Docker Compose.
+
+> **Current scope:** Work is focused on the original 18-module scope document (the PDF itself remains outside this repository; see the [implementation status and scorecard](docs/modules/implementation-status.md)). Scope v2 is a proposal parked for supervisor and FYP committee review; it is not the active implementation target. No S&GAD partnership or deployment is claimed.
 
 ## Start locally
 
@@ -19,13 +21,15 @@ For required files, environment variables, alternate ports, mobile scanning, tes
 
 ## Scope and documentation
 
-- [Scope assessment and 18-module scorecard](docs/modules/implementation-status.md)
+- [Original-scope implementation status and 18-module scorecard](docs/modules/implementation-status.md)
+- [Scope v2 proposal pending review](docs/GovTrack_SGAD_Revised_Scope_v2.md)
 - [Module implementation notes](docs/modules/)
 - [API catalogue](docs/fyp-api-catalogue.md)
 - [Database and risk architecture](docs/database-and-risk.md)
+- [Automated supervisory alerts](docs/modules/automated-supervisory-alerts.md)
 - [Detailed Docker commands](docs/setup-and-commands.md)
 
-The current scope estimate is **64/90 points (71.1%)** under the equal-weight module rubric. This is an implementation estimate, not an AI accuracy result or institutional acceptance. The main gaps are predictive misuse analytics, trained vehicle attribute verification, real VIMS connectors, automated notification delivery and acknowledgments, and field validation.
+The **64/90 (71.1%)** estimate is the existing original-scope implementation estimate, not an AI accuracy result or production-readiness measure. Scope v2 remains a pending proposal and does not replace the current 18-module evaluation.
 
 ## Repository handoff
 

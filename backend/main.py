@@ -1,8 +1,10 @@
 from __future__ import annotations
+from .observation import FIELDS, provenance, parse_recording_start, review_only, insufficient_time
 
 import asyncio
 import base64
 import io
+import hashlib
 import json
 from datetime import date, datetime
 from pathlib import Path
@@ -92,6 +94,11 @@ from .db_models import Department
 from .audit import log_access
 from .governance_api import create_governance_router
 from .tracking_api import create_tracking_router
+from .alert_api import create_alert_router
+from .camera_registry import create_camera_router
+from .reconciliation import create_reconciliation_router
+from .db_models import VideoImport
+from datetime import timedelta
 
 class LiveBroadcaster:
     """Manages active WebSockets and broadcasts live camera frames & detections in real-time."""
@@ -160,6 +167,9 @@ app.include_router(create_tracking_router(lambda: store))
 app.include_router(create_movement_router(lambda: store))
 app.include_router(create_route_router(lambda: store))
 app.include_router(create_verification_router(lambda: store))
+app.include_router(create_alert_router(lambda: store))
+app.include_router(create_camera_router(lambda: store))
+app.include_router(create_reconciliation_router(lambda: store))
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.mount("/snapshots", StaticFiles(directory=settings.snapshots_dir), name="snapshots")
 
@@ -181,9 +191,15 @@ def _roles_for_request(method: str, path: str) -> set[str]:
     if path.startswith(("/api/users", "/api/settings/", "/api/whatsapp-gateway/", "/api/vims/", "/api/geofences", "/api/approved-routes")):
         return {"Administrator"}
     if path.startswith(("/api/camera/", "/api/live-camera/", "/api/vehicle-tracks",
-                        "/api/camera-checkpoints/", "/api/checkpoint-crossings", "/api/track-links")) or path == "/api/vehicle-detection-events":
+                        "/api/camera-registry", "/api/camera-checkpoints/", "/api/checkpoint-crossings", "/api/track-links")) or path == "/api/vehicle-detection-events":
         return {"Administrator"}
     if path == "/api/send-notification":
+        return {"Administrator", "Supervisory Officer"}
+    if path.startswith("/api/alerts"):
+        if method == "GET":
+            return {"Administrator", "Supervisory Officer"}
+        if path.endswith("/retry"):
+            return {"Administrator"}
         return {"Administrator", "Supervisory Officer"}
     if path.startswith("/api/duty/observations/") and method == "POST":
         return {"Administrator", "Supervisory Officer"}
@@ -484,34 +500,7 @@ def government_vehicle_api_history(limit: int = 1000) -> list[dict]:
     return store.latest_government_sightings(limit)
 
 
-@app.post("/camera/frame", response_model=FrameResponse)
-async def receive_frame(
-    file: UploadFile = File(...),
-    latitude: float | None = Form(None),
-    longitude: float | None = Form(None),
-    location_accuracy_m: float | None = Form(None),
-    camera_area: str = Form(...),
-    camera_id: str = Form("CAM-001"),
-    frame_number: int | None = Form(None),
-) -> dict:
-    if camera_area not in CAMERA_AREAS:
-        raise HTTPException(400, "Select a valid camera area")
-    if file.content_type not in {"image/jpeg", "image/png", "image/webp"}:
-        raise HTTPException(415, "Upload a JPEG, PNG, or WebP camera frame")
-    contents = await file.read(settings.max_upload_bytes + 1)
-    if len(contents) > settings.max_upload_bytes:
-        raise HTTPException(413, "Frame exceeds the maximum upload size")
-    try:
-        frame = decode_image(contents)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from exc
-
-    vehicles, raw_plates = await asyncio.to_thread(detectors.detect, frame)
-    h, w = frame.shape[:2]
-    event = await asyncio.to_thread(
-        store.save_vehicle_event, vehicles, camera_id.strip() or "CAM-001", camera_area,
-        "LIVE_FRAME", w, h, frame_number,
-    )
+def _process_observation_plates(frame, event, raw_plates, camera_area, latitude=None, longitude=None, location_accuracy_m=None):
     vehicles = event["detections"]
     plates = []
     for plate in raw_plates:
@@ -521,9 +510,10 @@ async def receive_frame(
             plate.get("raw_text") or plate["plate_number"],
             plate["confidence"], settings.min_plate_confidence,
         )
-        recognition = await asyncio.to_thread(
-            store.save_plate_recognition, frame, plate, analysis, event["event_id"],
-            event["camera_id"], camera_area, track_id,
+        if review_only(event):
+            analysis.update(review_status="REVIEW_REQUIRED", review_reason="UNVERIFIED_CAPTURE_TIME")
+        recognition = store.save_plate_recognition(frame, plate, analysis, event["event_id"],
+            event["camera_id"], camera_area, track_id, event,
         )
         enriched_plate = {
             **plate,
@@ -548,18 +538,18 @@ async def receive_frame(
                 "risk_level": "PENDING_REVIEW",
                 "risk_factors": [],
             }
-            evidence = await asyncio.to_thread(
-                store.save_evidence, frame, event, recognition, plate, latitude, longitude,
+            if review_only(event):
+                review_decision = insufficient_time()
+            evidence = store.save_evidence(frame, event, recognition, plate, latitude, longitude,
                 detected_vehicle_type, None, None,
             )
             plates.append({**enriched_plate, "evidence_id": evidence["evidence_id"], "saved": False,
                            "reason": "manual review required", "compliance": review_decision})
             continue
-        approved_vehicle = await asyncio.to_thread(store.find_approved_vehicle, analysis["final_text"])
+        approved_vehicle = store.find_approved_vehicle(analysis["final_text"])
         observed_at = datetime.fromisoformat(recognition["timestamp"])
-        compliance = await asyncio.to_thread(assess_compliance, approved_vehicle, camera_area, observed_at, latitude, longitude)
-        saved, reason = await asyncio.to_thread(
-            store.save, frame, {
+        compliance = assess_compliance(approved_vehicle, camera_area, observed_at, latitude, longitude)
+        saved, reason = store.save(frame, {
                 **plate,
                 "plate_number": analysis["final_text"],
                 "recognition_id": recognition["recognition_id"],
@@ -574,13 +564,84 @@ async def receive_frame(
                 **compliance,
                 "violation_id": f"VIOL-{recognition['recognition_id']}",
             }
-        evidence = await asyncio.to_thread(
-            store.save_evidence, frame, event, recognition,
+        evidence = store.save_evidence(frame, event, recognition,
             {**plate, "recognition_id": recognition["recognition_id"]},
             latitude, longitude, detected_vehicle_type, approved_vehicle, evidence_compliance,
         )
         plates.append({**enriched_plate, "evidence_id": evidence["evidence_id"], "saved": saved, "reason": reason,
                        "government_match": approved_vehicle, "compliance": compliance})
+
+    if vehicles and not raw_plates:
+        store.save_evidence(frame, event,
+            {"recognition_id": "", "timestamp": event["timestamp"]}, {}, latitude, longitude)
+    return plates
+
+
+async def process_observation_plates(*args, **kwargs):
+    return await asyncio.to_thread(_process_observation_plates, *args, **kwargs)
+
+
+def persist_video_frame(digest, token, frame, vehicles, raw_plates, metadata, camera, frame_number, gap):
+    with store._lock as session:
+        row = session.get(VideoImport, digest)
+        if row.token != token or row.status != "PROCESSING":
+            raise HTTPException(409, "Video processing lease was replaced")
+        current = store.admit_camera(camera["camera_id"], camera["camera_area"])
+        if current != camera:
+            raise HTTPException(409, "Camera registration changed during processing")
+        key = str(frame_number)
+        if key in row.frames:
+            return row.frames[key]
+        height, width = frame.shape[:2]
+        event = store.save_vehicle_event(vehicles, camera["camera_id"], camera["camera_area"],
+            "RECORDED_VIDEO", width, height, frame_number, "VIDEO-" + digest, gap, metadata)
+        plates = _process_observation_plates(frame, event, raw_plates, camera["camera_area"])
+        result = dict(metadata, plates=plates, event_id=event["event_id"], timestamp=event["timestamp"],
+            frame_number=frame_number, vehicle_count=len(vehicles), new_track_count=event["new_track_count"],
+            new_crossing_count=event["new_crossing_count"], vehicles=event["detections"])
+        row.frames = dict(row.frames, **{key: result})
+        row.lease_until = get_local_now() + timedelta(minutes=10)
+        return result
+
+
+@app.post("/camera/frame", response_model=FrameResponse)
+async def receive_frame(
+    file: UploadFile = File(...),
+    latitude: float | None = Form(None),
+    longitude: float | None = Form(None),
+    location_accuracy_m: float | None = Form(None),
+    camera_area: str = Form(...),
+    camera_id: str = Form("CAM-001"),
+    frame_number: int | None = Form(None),
+) -> dict:
+    if camera_area not in CAMERA_AREAS:
+        raise HTTPException(400, "Select a valid camera area")
+    camera_id = camera_id.strip()
+    camera = await asyncio.to_thread(store.admit_camera, camera_id, camera_area)
+    if file.content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(415, "Upload a JPEG, PNG, or WebP camera frame")
+    contents = await file.read(settings.max_upload_bytes + 1)
+    if len(contents) > settings.max_upload_bytes:
+        raise HTTPException(413, "Frame exceeds the maximum upload size")
+    try:
+        frame = decode_image(contents)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    latitude, longitude = camera["latitude"], camera["longitude"]
+    location_accuracy_m = None
+    metadata = provenance("LIVE_FRAME")
+    metadata["camera_registration"] = camera
+    vehicles, raw_plates = await asyncio.to_thread(detectors.detect, frame)
+    metadata["processed_at"] = provenance("LIVE_FRAME")["processed_at"]
+    h, w = frame.shape[:2]
+    event = await asyncio.to_thread(
+        store.save_vehicle_event, vehicles, camera_id.strip() or "CAM-001", camera_area,
+        "LIVE_FRAME", w, h, frame_number, metadata=metadata,
+    )
+    plates = await process_observation_plates(frame, event, raw_plates, camera_area, latitude, longitude, location_accuracy_m)
+
+    vehicles = event["detections"]
 
     # Fast lightweight preview compression for low latency WebSocket delivery
     max_preview_w = 800
@@ -599,6 +660,7 @@ async def receive_frame(
         "camera_id": event["camera_id"],
         "camera_area": camera_area,
         "source_type": event["source_type"],
+        **{key: event.get(key) for key in FIELDS},
         "frame_number": frame_number,
         "vehicle_count": len(vehicles),
         "new_track_count": event["new_track_count"],
@@ -690,6 +752,14 @@ async def review_plate_recognition(recognition_id: str, req: PlateReviewRequest)
         raise HTTPException(404, "Plate recognition record not found")
     if existing.get("review_status") != "REVIEW_REQUIRED":
         raise HTTPException(409, "This plate recognition has already been reviewed")
+
+    if status == "ACCEPTED" and review_only(existing):
+        result = store.review_plate_recognition(recognition_id, corrected, status,
+            (principal_context.get() or {}).get("sub") or req.reviewer, req.notes.strip())
+        store.update_reviewed_evidence(recognition_id, corrected, "", "")
+        return {"success": True, "recognition": result,
+                "enforcement": {"saved": False, "reason": "Capture time/source requires verification",
+                                "compliance": insufficient_time()}}
 
     enforcement_result = None
     if status == "ACCEPTED":
@@ -834,20 +904,38 @@ async def analyze_recorded_video(
     camera_id: str = Form("VIDEO-CAM-001"),
     sample_every_n_frames: int = Form(15),
     max_analyzed_frames: int = Form(60),
+    recording_start: str | None = Form(None),
 ) -> dict:
     """Analyze sampled frames from a recorded video and persist frame-level events."""
     if camera_area not in CAMERA_AREAS:
         raise HTTPException(400, "Select a valid camera area")
+    camera_id = camera_id.strip()
+    camera = await asyncio.to_thread(store.admit_camera, camera_id, camera_area)
     if not 1 <= sample_every_n_frames <= 300 or not 1 <= max_analyzed_frames <= 300:
         raise HTTPException(400, "Invalid video sampling limits")
+    try:
+        start = parse_recording_start(recording_start)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    receipt = provenance("RECORDED_VIDEO")["received_at"]
     suffix = Path(file.filename or "upload.mp4").suffix.lower()
     if suffix not in {".mp4", ".avi", ".mov", ".mkv", ".webm"}:
         raise HTTPException(415, "Upload an MP4, AVI, MOV, MKV, or WebM video")
 
-    contents = await file.read()
+    contents = await file.read(100 * 1024 * 1024 + 1)
+    if len(contents) > 100 * 1024 * 1024:
+        raise HTTPException(413, "Video exceeds 100 MiB limit")
     if not contents:
         raise HTTPException(400, "Uploaded video is empty")
+    digest = hashlib.sha256(contents).hexdigest()
+    contract = {"camera": camera, "recording_start": start.isoformat() if start else None,
+                "sample_every_n_frames": sample_every_n_frames, "max_analyzed_frames": max_analyzed_frames}
+    claim = await asyncio.to_thread(store.claim_video, digest, contract)
+    if "result" in claim:
+        return dict(claim["result"], replayed=True)
+    token = claim["token"]
     temp_path = ""
+    capture = None
     try:
         with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp:
             temp.write(contents)
@@ -860,8 +948,8 @@ async def analyze_recorded_video(
         vehicles_detected = 0
         unique_vehicles = 0
         checkpoint_crossings = 0
-        stream_id = f"VIDEO-{uuid4().hex}"
         events = []
+        previous_offset = -1
         while analyzed < max_analyzed_frames:
             ok, frame = capture.read()
             if not ok:
@@ -870,33 +958,43 @@ async def analyze_recorded_video(
             frames_read += 1
             if current_frame % sample_every_n_frames:
                 continue
-            vehicles, _ = await asyncio.to_thread(detectors.detect, frame)
-            height, width = frame.shape[:2]
-            event = await asyncio.to_thread(
-                store.save_vehicle_event, vehicles, camera_id.strip() or "VIDEO-CAM-001",
-                camera_area, "RECORDED_VIDEO", width, height, current_frame,
-                stream_id, max(60, sample_every_n_frames * 2),
-            )
-            events.append({
-                "event_id": event["event_id"], "timestamp": event["timestamp"],
-                "frame_number": current_frame, "vehicle_count": len(vehicles),
-                "new_track_count": event["new_track_count"],
-                "new_crossing_count": event["new_crossing_count"],
-                "vehicles": event["detections"],
-            })
-            vehicles_detected += len(vehicles)
-            unique_vehicles += event["new_track_count"]
-            checkpoint_crossings += event["new_crossing_count"]
+            cached = claim["frames"].get(str(current_frame))
+            if cached:
+                result = cached
+                if cached.get("frame_offset_ms") is not None:
+                    previous_offset = max(previous_offset, cached["frame_offset_ms"])
+            else:
+                vehicles, raw_plates = await asyncio.to_thread(detectors.detect, frame)
+                offset = capture.get(cv2.CAP_PROP_POS_MSEC) if hasattr(capture, "get") else None
+                if offset is not None and (offset <= previous_offset or (current_frame > 0 and offset == 0)):
+                    offset = None
+                if offset is not None:
+                    previous_offset = offset
+                metadata = provenance("RECORDED_VIDEO", receipt, start, offset)
+                metadata.update(source_digest=digest, camera_registration=camera)
+                result = await asyncio.to_thread(persist_video_frame, digest, token, frame, vehicles,
+                    raw_plates, metadata, camera, current_frame, max(60, sample_every_n_frames * 2))
+            events.append(result)
+            vehicles_detected += result["vehicle_count"]
+            unique_vehicles += result["new_track_count"]
+            checkpoint_crossings += result["new_crossing_count"]
             analyzed += 1
         capture.release()
-        return {
+        result = {
             "camera_id": camera_id.strip() or "VIDEO-CAM-001", "camera_area": camera_area,
             "filename": file.filename or "uploaded-video", "frames_read": frames_read,
             "frames_analyzed": analyzed, "vehicles_detected": vehicles_detected,
             "unique_vehicles": unique_vehicles, "checkpoint_crossings": checkpoint_crossings,
             "events": events,
         }
+        await asyncio.to_thread(store.finish_video, digest, token, result)
+        return result
+    except Exception:
+        await asyncio.to_thread(store.finish_video, digest, token)
+        raise
     finally:
+        if capture is not None:
+            capture.release()
         if temp_path:
             Path(temp_path).unlink(missing_ok=True)
 
@@ -1106,6 +1204,10 @@ def dispatch_violation_notification(req: ViolationNotificationRequest, request: 
 
 def _dispatch_violation_notification(req: ViolationNotificationRequest) -> dict:
     """Dispatch official warning or e-challan notice via Local WhatsApp Bridge (Direct PDF/Text), Meta API, or WhatsApp URL."""
+    try:
+        store.assert_vehicle_source_reviews_clear(req.plate_number)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
     challan_data = store.get_vehicle_challan_data(req.plate_number)
     wants_challan = req.message_type == "challan" or bool(req.challan_id) or (req.violation_count or 0) >= 4
     if wants_challan:

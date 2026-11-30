@@ -1,5 +1,7 @@
 # Module 9.17: Authentication and department access
 
+> **Original scope target: 9.17 Authentication and RBAC.** Scope v2 remains a proposal pending supervisor and FYP committee review. This guide documents the current account roles and access controls and their limitations.
+
 Updated 10 October 2026. The first implementation phase adds department access,
 account administration, session revocation and the reporting/audit foundation in
 [module 9.16](09-16-reporting-and-audit.md).

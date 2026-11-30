@@ -1,12 +1,14 @@
 # Developer setup and handoff
 
+> **Active project scope:** GovTrack targets the original 18-module scope documented in `GovTrack_ScopeDocument.pdf`. Scope v2 remains a proposal pending supervisor and FYP committee review. These setup instructions start the academic prototype; they do not configure authorized S&GAD data, operational policy, camera credentials, retention, or deployment.
+
 ## What to clone and install
 
 Clone the whole repository. Install Docker Desktop with Docker Compose v2, then start Docker Desktop. You do not need a host Python, Node.js, PostgreSQL, or YOLO installation for the Docker path. The first backend image build downloads large CPU inference packages and can take several minutes.
 
 These files **must be committed** for a fresh clone to start: `docker-compose.yml`, root `Dockerfile` and `.dockerignore`, `frontend/Dockerfile` and `.dockerignore`, `whatsapp-bridge/Dockerfile` and `.dockerignore`, `requirements.txt`, both `package-lock.json` files, `alembic.ini`, `migrations/`, `yolo11n.pt`, `.env.example`, `data/approved_government_vehicles.csv`, and `data/snapshots/.gitkeep`.
 
-The original scope PDF is outside this repository at `D:\fyp\GovTrack_ScopeDocument.pdf`; the [scope assessment](docs/modules/implementation-status.md) is in the repository. Share the PDF separately with collaborators who need the original document.
+The original scope PDF was supplied from outside this repository and remains the active target. The revised Scope v2 DOCX was also supplied externally; its Markdown copy at [Scope v2 proposal](docs/GovTrack_SGAD_Revised_Scope_v2.md) is retained for review and is not active until the supervisor and FYP committee approve it. See [original-scope implementation status](docs/modules/implementation-status.md).
 
 These files are **created locally** and must stay out of Git: `.env`, `data/snapshots/` images, legacy detection/evidence CSV exports, database dumps, `whatsapp-bridge/auth_info/`, `node_modules/`, and build caches. PostgreSQL and WhatsApp session data use Docker named volumes. A fresh clone starts with a fresh database; existing records need a separate authorized backup/restore.
 
@@ -52,9 +54,11 @@ Copy its HTTPS URL into `MOBILE_SCANNER_URL` in `.env`, then run `docker compose
 
 **Email:** Fill `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` in `.env` only if you need outbound mail. **WhatsApp:** pair the bridge from the app or set `META_WA_PHONE_NUMBER_ID` and `META_WA_ACCESS_TOKEN` for Meta's API. Keep these credentials and the bridge session volume private. External dispatch is an optional workflow and is not needed for local testing.
 
+**Automatic supervisory alerts:** Compose also starts `alert-worker`. It records queued High/Critical review alerts, but external email is disabled by default. After assigning department Supervisory Officers and configuring SMTP, set `ALERT_DELIVERY_ENABLED=true` in `.env` and run `docker compose up -d --force-recreate alert-worker`. See [alert workflow](docs/modules/automated-supervisory-alerts.md) for delivery states and retry rules.
+
 Set `BASE_URL` to a recipient-accessible backend address when email links are needed outside this laptop. Its local default is `http://localhost:8000`.
 
-**VIMS:** `backend/fixtures/vims_sample.json` demonstrates the offline import format. No institutional VIMS connection is preconfigured. Import and confirm source coverage through the VIMS screen before interpreting missing duty records as violations.
+**VIMS:** `backend/fixtures/vims_sample.json` demonstrates the offline import format. No institutional VIMS connection is preconfigured. Import and confirm source coverage through the VIMS screen; incomplete or stale records create an information-review task and never prove permission was absent.
 
 ## Daily commands
 
@@ -62,6 +66,7 @@ Set `BASE_URL` to a recipient-accessible backend address when email links are ne
 docker compose up -d
 docker compose down
 docker compose logs --tail 100 backend
+docker compose logs --tail 100 alert-worker
 docker compose run --rm --no-deps backend python -m backend.test_runner --postgres
 docker compose run --rm --no-deps frontend npm run build
 ```
@@ -69,3 +74,8 @@ docker compose run --rm --no-deps frontend npm run build
 The backend test runner uses an isolated PostgreSQL schema and requires the `db` service to be running. `docker compose down` preserves named volumes. Do not use `docker compose down -v` unless you intend to discard the local database and WhatsApp session. To apply source changes, rebuild with `docker compose up -d --build`; a restart alone runs the old image.
 
 For migration, reporting, and more demonstration commands, see [detailed setup](docs/setup-and-commands.md). For what is and is not implemented, see the [scope assessment](docs/modules/implementation-status.md).
+
+
+## Camera registration before ingestion
+
+Administrators must open **Live Camera > Camera registration** before sending frames or video. Enter the selected camera ID's real department, area, location, coordinates, direction, and allowed administrator email(s). Include your own account if you will capture. Save the registration, then use the matching camera ID and area on laptop/mobile uploads. Registration is deliberately empty after migration; existing camera IDs are not automatically approved. See [camera admission and video replay behavior](docs/modules/09-01-vehicle-detection-engine.md#camera-registration-and-replay-control-19-november-2026).

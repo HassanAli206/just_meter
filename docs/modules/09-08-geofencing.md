@@ -1,5 +1,7 @@
 # 9.8 Geofencing Engine
 
+> **Original scope target: 9.8 Geofencing.** Scope v2 remains a proposal pending supervisor and FYP committee review. A geofence or camera sighting is not proof of a route, holder, or breach; configured polygon policies require validation.
+
 ## Implemented prototype flow
 
 Administrators configure named authorized or restricted polygon zones in the dashboard. Each zone belongs to one configured camera area and can optionally specify a department and plate list. Authorized coverage can require a verified assignment or active duty slip. In restricted zones, the plate list acts as exemptions. Zone definitions persist as `data/geofences.json` in the backend data volume and can be created, listed, edited, and deleted through `/api/geofences`.

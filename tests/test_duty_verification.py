@@ -242,6 +242,9 @@ class DutyApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 404)
 
     async def capture_frame(self, confidence):
+        from db_support import register_test_camera
+        self.headers("Administrator")
+        register_test_camera(self.store, "WEB-CAM-001", "officer@test")
         frame = np.zeros((80, 160, 3), dtype=np.uint8)
         _, encoded = cv2.imencode(".jpg", frame)
         plates = [{"plate_number": "AJK123", "raw_text": "AJK123", "confidence": confidence, "bbox": [10, 10, 90, 40]}]

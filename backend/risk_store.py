@@ -60,6 +60,8 @@ class RiskStore:
         if result["recommended_action"] != "NONE":
             session.add(RiskTask(assessment_id=assessment.id, priority=result["notification_priority"],
                 assigned_role=result["escalation_role"], recommended_action=result["recommended_action"], status="OPEN"))
+            session.flush()
+            self._sync_alert_for_sighting(session, sighting)
         session.add(AuditEvent(occurred_at=get_local_now(), actor="system", action="RISK_ASSESSED",
                               entity=str(assessment.id), department_id=sighting.department_id,
                               details={"sighting_id": sighting.id, "policy_version": policy.version}))

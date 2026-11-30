@@ -1,8 +1,10 @@
 # Module 9.14 — Evidence Management
 
+> **Original scope target: 9.14 Evidence Management.** Scope v2 remains a proposal pending supervisor and FYP committee review. This guide records the current evidence features and custody limitations.
+
 ## Status
 
-**Substantial implementation: 80% of the full scope.** See [current status](implementation-status.md) and [study guide](../fyp-implementation-study-guide.md).
+**Historical estimate:** 80% under the original 18-module rubric. See [current original-scope status](implementation-status.md); this estimate is not a current validation result.
 
 The module creates a unified evidence record for every plate recognition, preserves the full camera frame and plate crop, calculates SHA-256 hashes, detects file modification, supports officer review, links qualifying violations/challans, and exports a portable evidence package.
 
@@ -25,7 +27,7 @@ The module creates a unified evidence record for every plate recognition, preser
 - `review_status`: `CAPTURED`, `UNDER_REVIEW`, or `VERIFIED`.
 - `case_status`: `UNASSIGNED`, `ATTACHED_TO_VIOLATION`, or `ATTACHED_TO_CHALLAN`.
 
-Only accepted detections of registered government vehicles that violate authorized-area or duty-schedule rules are recorded as violations and linked to evidence. Unknown/private vehicles and lawful detections are not automatically attached to violations. When the fourth qualifying violation produces a challan, the challan ID is synchronized to evidence for its associated violations. Review updates do not change case associations.
+The pipeline links accepted registered-vehicle sightings and evidence to generic compliance results. Existing historical case associations remain readable. The original scope's evidence requirements should be assessed against the evidence custody and review features documented here.
 
 ## Integrity model
 
