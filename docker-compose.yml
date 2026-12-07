@@ -36,6 +36,7 @@ services:
         condition: service_healthy
     volumes:
       - ./data:/app/data
+      - mobile-tunnel-state:/app/mobile-tunnel:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
@@ -77,7 +78,9 @@ services:
   mobile-tunnel:
     profiles: [mobile]
     image: node:20-alpine
-    command: sh -c "npx --yes localtunnel --port 8000 --local-host backend"
+    command: sh -c "printf '' > /shared/url.log; npx --yes localtunnel --port 8000 --local-host backend 2>&1 | tee /shared/url.log"
+    volumes:
+      - mobile-tunnel-state:/shared
     depends_on:
       backend:
         condition: service_healthy
@@ -96,3 +99,4 @@ services:
 volumes:
   whatsapp-auth:
   postgres-data:
+  mobile-tunnel-state:

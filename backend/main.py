@@ -6,6 +6,8 @@ import base64
 import io
 import hashlib
 import json
+import os
+import re
 from datetime import date, datetime
 from pathlib import Path
 import tempfile
@@ -15,6 +17,7 @@ from threading import Lock
 from uuid import uuid4
 
 import cv2
+import httpx
 import numpy as np
 from fastapi import (
     FastAPI,
@@ -357,6 +360,30 @@ def health() -> dict:
 @app.get("/camera-areas")
 def camera_areas() -> list[str]:
     return list(CAMERA_AREAS)
+
+
+@app.get("/api/camera/tunnel-url")
+def current_mobile_tunnel_url() -> dict[str, str]:
+    """Return the live HTTPS scanner address, verifying that it reaches this backend."""
+    tunnel_log = Path("/app/mobile-tunnel/url.log")
+    if tunnel_log.exists():
+        matches = re.findall(r"your url is:\s*(https://[a-z0-9-]+\.loca\.lt)",
+                             tunnel_log.read_text(encoding="utf-8", errors="replace"))
+        if not matches:
+            raise HTTPException(503, "The mobile tunnel is starting. Try pairing again shortly.")
+        url = matches[-1]
+    else:
+        url = os.getenv("MOBILE_SCANNER_URL", "").strip().rstrip("/")
+        if not url.startswith("https://"):
+            raise HTTPException(503, "Start the mobile tunnel or configure an HTTPS scanner URL.")
+
+    try:
+        response = httpx.get(f"{url}/health", timeout=5.0)
+        if response.status_code != 200 or response.json().get("status") != "ok":
+            raise ValueError("The scanner link does not reach the backend")
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(503, "The mobile tunnel is unavailable. Check its container and try again.") from None
+    return {"url": url}
 
 
 @app.post("/api/camera/session-token")

@@ -27,6 +27,7 @@ import {
   analyzeRecordedVideo,
   createLiveFeedSessionToken,
   createMobileCameraSessionToken,
+  fetchMobileScannerUrl,
   governanceRequest,
   VideoAnalysisResult,
 } from '../api/client';
@@ -581,16 +582,12 @@ export const LiveCameraPage: React.FC = () => {
     });
   }, [liveData?.plates, frameWidth, frameHeight, showPlateBoxes]);
 
-  const configuredMobileUrl = import.meta.env.VITE_MOBILE_SCANNER_URL as string | undefined;
-  const mobileScannerUrl = configuredMobileUrl?.trim() || '';
   const handlePairMobile = async () => {
     setCameraError('');
     stopLocalWebcam();
     setStreamSource('mobile');
     try {
-      if (!mobileScannerUrl || new URL(mobileScannerUrl).protocol !== 'https:') {
-        throw new Error('Mobile camera needs a secure HTTPS scanner link. Configure MOBILE_SCANNER_URL, then refresh this page.');
-      }
+      const mobileScannerUrl = await fetchMobileScannerUrl();
       const cameras = await governanceRequest<Array<{ camera_id: string; camera_area: string; active: boolean; permitted_users: string[] }>>('camera-registry');
       const selected = cameras.find(item => item.camera_id === cameraId.trim());
       if (!selected?.active || selected.camera_area !== selectedCameraArea ||

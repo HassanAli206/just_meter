@@ -866,6 +866,16 @@ export async function createMobileCameraSessionToken(): Promise<{ token: string;
   return res.json();
 }
 
+export async function fetchMobileScannerUrl(): Promise<string> {
+  const res = await fetch(`${API_BASE}/api/camera/tunnel-url`, { cache: 'no-store' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Could not reach the mobile camera tunnel');
+  }
+  const data = await res.json() as { url: string };
+  return data.url;
+}
+
 export async function createLiveFeedSessionToken(): Promise<{ token: string; expires_in: number }> {
   const res = await fetch(`${API_BASE}/api/live-camera/session-token`, { method: 'POST' });
   if (!res.ok) {
