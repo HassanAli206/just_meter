@@ -16,10 +16,10 @@ Docker Desktop and Docker Compose are the only required runtime dependencies. Po
 |---|---|---|
 | Frontend dashboard | <http://localhost:5173> (configurable with `FRONTEND_PORT`) | Administrative and live-monitoring interface |
 | PostgreSQL | Internal `db:5432`; host `127.0.0.1:5433` (configurable with `POSTGRES_PORT`) | Persistent relational records and versioned risk policies |
-| Backend API | <http://localhost:8000> | FastAPI application and camera ingestion |
-| API documentation | <http://localhost:8000/docs> | Interactive Swagger documentation |
-| Laptop/mobile scanner page | <http://localhost:8000> | Direct camera capture page |
-| WhatsApp bridge | <http://localhost:5005> | Optional WhatsApp session and dispatch service |
+| Backend API | <http://localhost:8000> (configurable with `BACKEND_PORT`) | FastAPI application and camera ingestion |
+| API documentation | <http://localhost:8000/docs> (same port override) | Interactive Swagger documentation |
+| Laptop/mobile scanner page | <http://localhost:8000> (same port override) | Direct camera capture page |
+| WhatsApp bridge | <http://127.0.0.1:5005/status> | Optional local-only WhatsApp session; pair through dashboard |
 | Alert worker | No host port | PostgreSQL-backed supervisory email queue; external delivery is disabled until configured |
 | Mobile HTTPS scanner | URL printed by optional `mobile-tunnel` service | HTTPS tunnel for mobile camera permission |
 

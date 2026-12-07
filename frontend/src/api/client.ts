@@ -198,6 +198,16 @@ export function fetchDigitalTwin(id: number, params: URLSearchParams, signal?: A
   return twinRequest<DigitalTwin>(`${id}/digital-twin`, params, signal);
 }
 
+export interface MisuseWatch {
+  status: 'WATCH' | 'REVIEW' | 'INSUFFICIENT_HISTORY' | 'NO_ELEVATED_PATTERN';
+  horizon_days: number; method: string; recent_violation_days: number; previous_violation_days: number;
+  recent_incidents: number; signals: { code: string; detail: string }[];
+  evidence: { incident_id: number; observed_at: string; criteria: string[] }[]; note: string;
+}
+export function fetchMisuseWatch(id: number, signal?: AbortSignal) {
+  return twinRequest<MisuseWatch>(`${id}/misuse-watch`, new URLSearchParams(), signal);
+}
+
 export interface MovementEvent {
   id: number;
   kind: 'sighting' | 'checkpoint_crossing' | 'confirmed_link';

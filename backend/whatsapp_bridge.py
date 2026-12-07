@@ -7,7 +7,8 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
-import requests
+from urllib.parse import urlparse
+import httpx
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 BRIDGE_DIR = PROJECT_ROOT / "whatsapp-bridge"
@@ -20,7 +21,7 @@ _last_start_attempt: float = 0.0
 def is_bridge_reachable() -> bool:
     """Check if WhatsApp bridge server is running and responding."""
     try:
-        r = requests.get(f"{BRIDGE_URL}/status", timeout=1.5)
+        r = httpx.get(f"{BRIDGE_URL}/status", timeout=1.5)
         return r.status_code == 200
     except Exception:
         return False
@@ -37,6 +38,9 @@ def ensure_bridge_running() -> None:
     """Ensure the local WhatsApp Web bridge background process is active and singleton."""
     global _bridge_process, _last_start_attempt
     if is_bridge_reachable() or is_bridge_process_running():
+        return
+    # Docker Compose owns the service lifecycle; the backend image has no Node runtime.
+    if urlparse(BRIDGE_URL).hostname not in {"localhost", "127.0.0.1"}:
         return
 
     now = time.time()
@@ -70,7 +74,7 @@ def get_bridge_status() -> dict[str, Any]:
     """Retrieve bridge connection state, active user info, and QR code."""
     ensure_bridge_running()
     try:
-        r = requests.get(f"{BRIDGE_URL}/status", timeout=3.0)
+        r = httpx.get(f"{BRIDGE_URL}/status", timeout=3.0)
         if r.status_code == 200:
             data = r.json()
             data["reachable"] = True
@@ -105,7 +109,7 @@ def send_bridge_document(
     }
 
     try:
-        r = requests.post(f"{BRIDGE_URL}/send-document", json=payload, timeout=30.0)
+        r = httpx.post(f"{BRIDGE_URL}/send-document", json=payload, timeout=30.0)
         if r.status_code == 200:
             return r.json()
         else:
@@ -130,7 +134,7 @@ def send_bridge_text(
     }
 
     try:
-        r = requests.post(f"{BRIDGE_URL}/send-text", json=payload, timeout=20.0)
+        r = httpx.post(f"{BRIDGE_URL}/send-text", json=payload, timeout=20.0)
         if r.status_code == 200:
             return r.json()
         else:
@@ -148,7 +152,7 @@ def request_pairing_code(phone: str) -> dict[str, Any]:
     ensure_bridge_running()
     payload = {"phone": phone}
     try:
-        r = requests.post(f"{BRIDGE_URL}/pairing-code", json=payload, timeout=20.0)
+        r = httpx.post(f"{BRIDGE_URL}/pairing-code", json=payload, timeout=20.0)
         return r.json()
     except Exception as e:
         return {"success": False, "error": f"Failed to request pairing code: {e}"}
@@ -157,7 +161,7 @@ def request_pairing_code(phone: str) -> dict[str, Any]:
 def logout_bridge() -> dict[str, Any]:
     """Disconnect session and restart socket to generate fresh QR code."""
     try:
-        r = requests.post(f"{BRIDGE_URL}/logout", timeout=5.0)
+        r = httpx.post(f"{BRIDGE_URL}/logout", timeout=5.0)
         return r.json()
     except Exception as e:
         return {"success": False, "error": str(e)}

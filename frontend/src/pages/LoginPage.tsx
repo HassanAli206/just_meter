@@ -44,7 +44,7 @@ export const LoginPage: React.FC = () => {
             JUST <span className="text-sky-400">METER</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1 font-medium">
-            AJK Government Car Surveillance System
+            Government Fleet Oversight
           </p>
         </div>
 

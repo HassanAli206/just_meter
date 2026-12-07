@@ -1,5 +1,6 @@
 import { CameraRegistryPanel } from "../components/CameraRegistryPanel";
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   Play,
   Square,
@@ -15,6 +16,7 @@ import {
   QrCode,
   ShieldCheck,
   FileVideo,
+  X,
 } from 'lucide-react';
 import {
   LiveFrameData,
@@ -25,6 +27,7 @@ import {
   analyzeRecordedVideo,
   createLiveFeedSessionToken,
   createMobileCameraSessionToken,
+  governanceRequest,
   VideoAnalysisResult,
 } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -579,15 +582,26 @@ export const LiveCameraPage: React.FC = () => {
   }, [liveData?.plates, frameWidth, frameHeight, showPlateBoxes]);
 
   const configuredMobileUrl = import.meta.env.VITE_MOBILE_SCANNER_URL as string | undefined;
-  const mobileScannerUrl = configuredMobileUrl || `${window.location.protocol}//${window.location.hostname}:8000/`;
+  const mobileScannerUrl = configuredMobileUrl?.trim() || '';
   const handlePairMobile = async () => {
     setCameraError('');
     stopLocalWebcam();
     setStreamSource('mobile');
     try {
+      if (!mobileScannerUrl || new URL(mobileScannerUrl).protocol !== 'https:') {
+        throw new Error('Mobile camera needs a secure HTTPS scanner link. Configure MOBILE_SCANNER_URL, then refresh this page.');
+      }
+      const cameras = await governanceRequest<Array<{ camera_id: string; camera_area: string; active: boolean; permitted_users: string[] }>>('camera-registry');
+      const selected = cameras.find(item => item.camera_id === cameraId.trim());
+      if (!selected?.active || selected.camera_area !== selectedCameraArea ||
+          !selected.permitted_users.includes((user?.email || '').toLowerCase())) {
+        throw new Error(`Register camera ${cameraId.trim() || 'CAM-001'} for ${selectedCameraArea} and allow your administrator account before pairing.`);
+      }
       const session = await createMobileCameraSessionToken();
       const url = new URL(mobileScannerUrl);
       url.searchParams.set('token', session.token);
+      url.searchParams.set('camera_id', cameraId.trim());
+      url.searchParams.set('camera_area', selectedCameraArea);
       setPhoneScannerUrl(url.toString());
       setShowPhoneQrModal(true);
     } catch (error) {
@@ -888,27 +902,36 @@ export const LiveCameraPage: React.FC = () => {
 
       {/* --- MODALS --- */}
       {showPhoneQrModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
-            <h3 className="text-base font-bold text-white mb-1">Connect Mobile Device</h3>
-            <p className="text-xs text-zinc-400 mb-5">Pair your smartphone as a live field camera</p>
-            
-            <div className="space-y-4 text-sm text-zinc-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowPhoneQrModal(false); }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="phone-pairing-title" className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl sm:max-h-[calc(100dvh-2rem)]">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-zinc-800 px-4 py-3 sm:px-6">
+              <div>
+                <h3 id="phone-pairing-title" className="text-base font-bold text-white">Connect Mobile Device</h3>
+                <p className="mt-1 text-xs text-zinc-400">Pair your smartphone as a live field camera</p>
+              </div>
+              <button type="button" aria-label="Close pairing instructions" onClick={() => setShowPhoneQrModal(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-white"><X size={18} /></button>
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm text-zinc-300 sm:px-6">
               <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800">
-                <p className="font-medium text-white mb-1 text-sm">1. Same Network Required</p>
-                <p className="text-xs text-zinc-500">Ensure your phone is on the exact same Wi-Fi network as this command center.</p>
+                <p className="font-medium text-white mb-1 text-sm">1. Open the secure scanner</p>
+                <p className="text-xs text-zinc-400">Scan this QR code with your phone. The HTTPS link works over Wi-Fi or mobile data while the tunnel is running.</p>
               </div>
               <div className="bg-zinc-950/50 p-4 rounded-xl border border-zinc-800">
-                <p className="font-medium text-white mb-2 text-sm">2. Enter URL on Mobile</p>
-                <div className="bg-black p-2.5 rounded border border-zinc-800 font-mono text-blue-400 text-xs text-center select-all">
+                <p className="font-medium text-white mb-2 text-sm">2. Allow camera access</p>
+                {phoneScannerUrl && <div className="mx-auto mb-3 w-fit rounded-lg bg-white p-2"><QRCodeSVG value={phoneScannerUrl} size={210} level="M" /></div>}
+                <div className="max-h-24 overflow-y-auto break-all rounded border border-zinc-800 bg-black p-2.5 text-center font-mono text-xs text-blue-400 select-all">
                   {phoneScannerUrl || 'Preparing secure scanner link…'}
                 </div>
+                <p className="mt-2 text-xs text-zinc-400">This pairing link expires after 20 minutes. Generate a new one if it stops working.</p>
               </div>
             </div>
 
-            <button onClick={() => setShowPhoneQrModal(false)} className="w-full mt-6 py-2 bg-zinc-100 hover:bg-white text-zinc-900 rounded-xl text-sm font-semibold transition-colors">
-              Close Instructions
-            </button>
+            <div className="shrink-0 border-t border-zinc-800 px-4 py-3 sm:px-6">
+              <button type="button" onClick={() => setShowPhoneQrModal(false)} className="w-full rounded-xl bg-zinc-100 py-2 text-sm font-semibold text-zinc-900 transition-colors hover:bg-white">
+                Close Instructions
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -1,5 +1,4 @@
 const express = require('express');
-const cors = require('cors');
 const QRCode = require('qrcode');
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +11,6 @@ const {
 } = require('@whiskeysockets/baileys');
 
 const app = express();
-app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 
 const PORT = process.env.PORT || 5005;
@@ -30,6 +28,7 @@ let connectedUser = null;
 let lastError = null;
 let pairingCode = null;
 let isStarting = false;
+let socketGeneration = 0;
 
 function clearAuthDir() {
   try {
@@ -59,6 +58,7 @@ function normalizePhone(rawPhone) {
 async function startWhatsAppSocket() {
   if (isStarting) return;
   isStarting = true;
+  const generation = ++socketGeneration;
 
   try {
     if (sock) {
@@ -89,6 +89,7 @@ async function startWhatsAppSocket() {
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', async (update) => {
+      if (generation !== socketGeneration) return;
       const { connection, lastDisconnect, qr } = update;
 
       if (qr) {
@@ -183,7 +184,7 @@ app.post('/pairing-code', async (req, res) => {
 
     const code = await sock.requestPairingCode(cleanPhone);
     pairingCode = code;
-    console.log(`[WhatsApp Bridge] Pairing Code generated for +${cleanPhone}: ${code}`);
+    console.log(`[WhatsApp Bridge] Pairing code requested for +${cleanPhone}`);
     return res.json({
       success: true,
       code: code,
@@ -284,6 +285,7 @@ app.post('/send-text', async (req, res) => {
 // 5. Logout / Disconnect API
 app.post('/logout', async (req, res) => {
   try {
+    socketGeneration++;
     if (sock) {
       try {
         await sock.logout().catch(() => {});

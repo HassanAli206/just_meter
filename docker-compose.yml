@@ -21,7 +21,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT:-8000}:8000"
     env_file:
       - path: .env
         required: false
@@ -64,6 +64,7 @@ services:
       - path: .env
         required: false
     environment:
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-local-demo-signing-secret-change-before-deployment}
       DATABASE_URL: postgresql+psycopg://just_meter:${POSTGRES_PASSWORD:-just-meter-local-demo}@db:5432/just_meter
       ALERT_DELIVERY_ENABLED: ${ALERT_DELIVERY_ENABLED:-false}
     depends_on:
@@ -87,7 +88,7 @@ services:
       context: ./whatsapp-bridge
       dockerfile: Dockerfile
     ports:
-      - "5005:5005"
+      - "127.0.0.1:5005:5005"
     volumes:
       - whatsapp-auth:/app/auth_info
     restart: unless-stopped
