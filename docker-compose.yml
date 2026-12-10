@@ -78,7 +78,7 @@ services:
   mobile-tunnel:
     profiles: [mobile]
     image: node:20-alpine
-    command: sh -c "printf '' > /shared/url.log; npx --yes localtunnel --port 8000 --local-host backend 2>&1 | tee /shared/url.log"
+    command: sh -c "printf '' > /shared/url.log; npx --yes localtunnel --subdomain ${MOBILE_TUNNEL_SUBDOMAIN:-just-meter-demo-232471} --port 8000 --local-host backend 2>&1 | tee /shared/url.log"
     volumes:
       - mobile-tunnel-state:/shared
     depends_on:

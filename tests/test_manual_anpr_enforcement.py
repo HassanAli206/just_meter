@@ -3,6 +3,7 @@ import asyncio
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -109,16 +110,48 @@ class ManualAnprEnforcementTests(unittest.TestCase):
             self.assertFalse(saved)
         self.assertEqual(self.store.latest_government_sightings(), [])
 
-    def test_unreadable_video_preserves_context_without_identity(self):
+    def test_unreadable_video_keeps_metadata_without_archiving_frame(self):
         frame = np.zeros((100, 200, 3), dtype=np.uint8)
         event = self.store.save_vehicle_event([{"label": "car", "confidence": 0.9, "bbox": [0, 0, 180, 90]}],
             "CLAIMED-CAMERA", "Poonch Division", "RECORDED_VIDEO", 200, 100)
         self.assertEqual(asyncio.run(main.process_observation_plates(frame, event, [], "Poonch Division")), [])
-        evidence = self.store._rows("evidence_path")[0]
-        self.assertEqual(evidence["recognition_id"], "")
-        self.assertEqual(evidence["time_trust"], "UNKNOWN")
-        self.assertTrue((settings.snapshots_dir / evidence["full_image"]).is_file())
+        self.assertEqual(self.store._rows("evidence_path"), [])
+        self.assertEqual(list(settings.snapshots_dir.rglob("*.jpg")), [])
+        self.assertEqual(self.store._rows("vehicle_events_path")[0]["time_trust"], "UNKNOWN")
         self.assertEqual(self.store.latest_government_sightings(), [])
+
+    def test_accepted_lawful_plate_keeps_metadata_without_images(self):
+        frame = np.zeros((100, 200, 3), dtype=np.uint8)
+        plate = {"plate_number": "AJK123", "confidence": 0.99, "bbox": [30, 35, 150, 65]}
+        self.store.add_approved_vehicle({"plate_number": "AJK123", "vehicle_id": "GOV-123",
+            "department": "Transport", "authorized_areas": "Mzd. Division", "duty_schedule": "24/7"})
+        event = self.store.save_vehicle_event([], "CAM-1", "Mzd. Division", "LIVE_FRAME", 200, 100)
+        with patch.object(main, "assess_compliance", return_value={"status": "LAWFUL", "rules": [],
+                "violation_criteria": "", "decision_reason": "All rules passed"}):
+            result = asyncio.run(main.process_observation_plates(frame, event, [plate], "Mzd. Division"))[0]
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["evidence_id"], "")
+        self.assertEqual(result["plate_crop"], "")
+        self.assertEqual(self.store._rows("evidence_path"), [])
+        self.assertEqual(self.store._rows("csv_path")[0]["image"], "")
+        self.assertEqual(list(settings.snapshots_dir.rglob("*.jpg")), [])
+
+    def test_violation_keeps_verifiable_images(self):
+        frame = np.zeros((100, 200, 3), dtype=np.uint8)
+        plate = {"plate_number": "AJK123", "confidence": 0.99, "bbox": [30, 35, 150, 65]}
+        self.store.add_approved_vehicle({"plate_number": "AJK123", "vehicle_id": "GOV-123",
+            "department": "Transport", "authorized_areas": "Mzd. Division", "duty_schedule": "24/7"})
+        event = self.store.save_vehicle_event([], "CAM-1", "Poonch Division", "LIVE_FRAME", 200, 100)
+        with patch.object(main, "assess_compliance", return_value={"status": "VIOLATION", "rules": [],
+                "violation_criteria": "UNAUTHORIZED_AREA", "decision_reason": "Outside approved area"}):
+            result = asyncio.run(main.process_observation_plates(frame, event, [plate], "Poonch Division"))[0]
+        self.assertTrue(result["saved"])
+        evidence = self.store.get_evidence(result["evidence_id"])
+        self.assertEqual(evidence["case_status"], "ATTACHED_TO_VIOLATION")
+        self.assertTrue((settings.snapshots_dir / evidence["full_image"]).is_file())
+        self.assertTrue((settings.snapshots_dir / evidence["plate_crop"]).is_file())
+        self.assertTrue(self.store._rows("csv_path")[0]["image"])
+        self.assertTrue(self.store.verify_evidence(result["evidence_id"])["valid"])
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ import { LogOut, Menu, MessageSquare, RefreshCw, ShieldCheck, X } from 'lucide-r
 import { SystemStats } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
-export type AppTab = 'users' | 'reports' | 'audit' | 'dashboard' | 'vims' | 'digital-twin' | 'challans' | 'authorized' | 'spotted' | 'anpr-review' | 'evidence' | 'geofences' | 'violations' | 'live-camera';
+export type AppTab = 'users' | 'reports' | 'audit' | 'model-monitoring' | 'dashboard' | 'vims' | 'digital-twin' | 'challans' | 'authorized' | 'spotted' | 'anpr-review' | 'evidence' | 'geofences' | 'violations' | 'live-camera';
 
 interface NavbarProps {
   activeTab: AppTab;
@@ -29,6 +29,7 @@ const groups: { label: string; items: { tab: AppTab; label: string; roles?: stri
     { tab: 'geofences', label: 'Zones', roles: ['Administrator'] },
     { tab: 'vims', label: 'VIMS', roles: ['Administrator'] },
     { tab: 'reports', label: 'Reports' },
+    { tab: 'model-monitoring', label: 'Model quality', roles: ['Administrator', 'Auditor'] },
     { tab: 'audit', label: 'Audit', roles: ['Administrator', 'Auditor', 'Supervisory Officer'] },
     { tab: 'users', label: 'Users', roles: ['Administrator'] },
   ] },
@@ -40,7 +41,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, stats, 
   const [menuOpen, setMenuOpen] = useState(false);
   const isAuditor = user?.role === 'Auditor';
   const visibleGroups = groups.map(group => ({ ...group, items: group.items.filter(item =>
-    (!item.roles || item.roles.includes(user?.role || '')) && (!isAuditor || ['reports', 'audit'].includes(item.tab)))
+    (!item.roles || item.roles.includes(user?.role || '')) && (!isAuditor || ['reports', 'audit', 'model-monitoring'].includes(item.tab)))
   })).filter(group => group.items.length);
   const activeLabel = visibleGroups.flatMap(group => group.items).find(item => item.tab === activeTab)?.label || 'Workspace';
 

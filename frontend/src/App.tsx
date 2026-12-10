@@ -14,6 +14,7 @@ import { VimsPage } from './pages/VimsPage';
 import { VehicleProfilePage } from './pages/VehicleProfilePage';
 import { ChallansPage, ChallanSelection } from './pages/ChallansPage';
 import { UsersPage, ReportsPage, AuditPage } from './pages/GovernancePages';
+import { ModelMonitoringPage } from './pages/ModelMonitoringPage';
 import { TwinReference } from './api/client';
 import { Navbar, AppTab } from './components/Navbar';
 import { WhatsAppSettingsModal } from './components/WhatsAppSettingsModal';
@@ -159,6 +160,8 @@ const Dashboard: React.FC = () => {
           <ReportsPage />
         ) : activeTab === 'audit' ? (
           <AuditPage />
+        ) : activeTab === 'model-monitoring' && ['Administrator', 'Auditor'].includes(user?.role || '') ? (
+          <ModelMonitoringPage />
         ) : activeTab === 'dashboard' ? (
           <ExecutiveDashboardPage onNavigate={setActiveTab} />
         ) : activeTab === 'challans' ? (

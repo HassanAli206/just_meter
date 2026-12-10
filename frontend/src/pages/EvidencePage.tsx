@@ -89,7 +89,7 @@ export const EvidencePage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2"><Archive className="text-indigo-400 shrink-0" /> Evidence Management</h1>
-          <p className="text-sm text-slate-400 mt-1">Review archived detection images, check file integrity, and download evidence packages.</p>
+          <p className="text-sm text-slate-400 mt-1">Images are retained for plate review and registered-vehicle findings needing action. Older routine captures remain in the archive.</p>
         </div>
         <button onClick={() => void load()} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700">
           <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh

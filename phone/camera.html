@@ -470,48 +470,56 @@
     }
 
     let isCapturing = false;
+    let activeUploadController = null;
+    let uploadFailed = false;
 
     async function capture() {
       if (!running || video.videoWidth === 0 || isCapturing) return;
       isCapturing = true;
-
-      // Optimize frame resolution for fast upload & inference (max width 960)
-      const maxW = 960;
-      let targetW = video.videoWidth;
-      let targetH = video.videoHeight;
-      if (targetW > maxW) {
-        const scale = maxW / targetW;
-        targetW = maxW;
-        targetH = Math.round(targetH * scale);
-      }
-
-      canvas.width = targetW;
-      canvas.height = targetH;
-      canvas.getContext('2d').drawImage(video, 0, 0, targetW, targetH);
-
-      const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.70));
-      if (!blob || !running) { isCapturing = false; return; }
-      const form = new FormData();
-      form.append('file', blob, 'frame.jpg');
-      form.append('camera_area', cameraArea.value);
-      form.append('camera_id', cameraIdInput.value.trim());
-      for (const [key, value] of Object.entries(position)) {
-        form.append(key === 'accuracy' ? 'location_accuracy_m' : key, value);
-      }
-
+      let uploadTimeout = null;
       try {
+        // Keep mobile uploads small enough for the tunnel and CPU inference.
+        const maxW = 960;
+        let targetW = video.videoWidth;
+        let targetH = video.videoHeight;
+        if (targetW > maxW) {
+          const scale = maxW / targetW;
+          targetW = maxW;
+          targetH = Math.round(targetH * scale);
+        }
+        canvas.width = targetW;
+        canvas.height = targetH;
+        canvas.getContext('2d').drawImage(video, 0, 0, targetW, targetH);
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.70));
+        if (!blob || !running) return;
+        const form = new FormData();
+        form.append('file', blob, 'frame.jpg');
+        form.append('camera_area', cameraArea.value);
+        form.append('camera_id', cameraIdInput.value.trim());
+        for (const [key, value] of Object.entries(position)) {
+          form.append(key === 'accuracy' ? 'location_accuracy_m' : key, value);
+        }
+
         const startTime = Date.now();
         hudFps.textContent = 'SCANNING…';
+        status.textContent = 'Analyzing camera frame…';
         const cameraToken = new URLSearchParams(window.location.search).get('token');
+        activeUploadController = new AbortController();
+        uploadTimeout = setTimeout(() => activeUploadController?.abort(), 30000);
         const res = await fetch('/camera/frame', {
           method: 'POST',
           body: form,
           headers: cameraToken ? { Authorization: `Bearer ${cameraToken}` } : {},
+          signal: activeUploadController.signal,
         });
-        if (!res.ok) throw Error(await res.text());
+        if (res.status === 401) throw new Error('Pairing expired. Generate and scan a new QR code.');
+        if (!res.ok) {
+          const error = await res.json().catch(() => ({}));
+          throw new Error(error.detail || `Camera upload failed (${res.status}).`);
+        }
         const data = await res.json();
         if (!running) return;
-        
+        uploadFailed = false;
         const latency = Date.now() - startTime;
         hudFps.textContent = `${latency}ms`;
 
@@ -522,8 +530,13 @@
         status.textContent = `Found ${(data.vehicles || []).length} vehicle(s), ${(data.plates || []).length} plate(s). GPS: ${data.latitude == null ? 'not available' : 'recorded'}`;
       } catch (e) {
         hudFps.textContent = 'ERR';
-        if (running) status.textContent = 'Upload/analysis: ' + e.message;
+        uploadFailed = true;
+        if (running) status.textContent = e.name === 'AbortError'
+          ? 'Upload timed out. Checking connection and retrying…'
+          : 'Upload/analysis: ' + e.message;
       } finally {
+        if (uploadTimeout !== null) clearTimeout(uploadTimeout);
+        activeUploadController = null;
         isCapturing = false;
       }
     }
@@ -531,8 +544,7 @@
     async function startContinuousScannerLoop() {
       while (running) {
         await capture();
-        // Short 120ms pause between frames for continuous real-time scanning
-        await new Promise(r => setTimeout(r, 120));
+        await new Promise(r => setTimeout(r, uploadFailed ? 1500 : 300));
       }
     }
 
@@ -598,14 +610,20 @@
           audio: false
         });
         video.srcObject = stream;
-        await video.play().catch(() => {});
+        await video.play();
+        if (!video.videoWidth) {
+          await Promise.race([
+            new Promise(resolve => video.addEventListener('loadedmetadata', resolve, { once: true })),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Camera opened but no video frames arrived.')), 10000)),
+          ]);
+        }
         running = true;
         cameraArea.disabled = true;
         cameraIdInput.disabled = true;
         locate();
         startContinuousScannerLoop();
         document.querySelector('#stop').disabled = false;
-        status.textContent = 'Camera active in ' + cameraArea.value + '.';
+        status.textContent = 'Camera active. Sending first frame for analysis…';
         hudFps.textContent = 'ACTIVE';
       } catch (e) {
         stream?.getTracks().forEach(t => t.stop());
@@ -619,6 +637,7 @@
 
     document.querySelector('#stop').onclick = () => {
       running = false;
+      activeUploadController?.abort();
       if (locationWatchId !== null) { navigator.geolocation.clearWatch(locationWatchId); locationWatchId = null; }
       position = {};
       stream?.getTracks().forEach(t => t.stop());

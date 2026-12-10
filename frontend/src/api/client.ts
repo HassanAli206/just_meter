@@ -876,6 +876,37 @@ export async function fetchMobileScannerUrl(): Promise<string> {
   return data.url;
 }
 
+export interface ModelMonitoringSnapshot {
+  period_days: number;
+  window_start: string;
+  window_end: string;
+  camera_id: string;
+  sample_limited: boolean;
+  sample_limit: number;
+  recognitions: {
+    count: number;
+    confidence: { count: number; mean: number | null; bands: Array<{ label: string; count: number }> };
+    review_status: Record<string, number>;
+    human_reviewed: number;
+    human_corrected: number;
+    ocr_models: Array<{ name: string; count: number }>;
+  };
+  detection: { frames: number; vehicle_boxes: number; models: Array<{ name: string; count: number }> };
+  cameras: Array<{ camera_id: string; frames: number; vehicle_boxes: number; recognitions: number; review_required: number; mean_confidence: number | null }>;
+  accuracy: { status: string; reason: string };
+}
+
+export async function fetchModelMonitoring(days: number, cameraId = ''): Promise<ModelMonitoringSnapshot> {
+  const params = new URLSearchParams({ days: String(days) });
+  if (cameraId) params.set('camera_id', cameraId);
+  const res = await fetch(`${API_BASE}/api/model-monitoring?${params}`, { cache: 'no-store' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Could not load model monitoring');
+  }
+  return res.json();
+}
+
 export async function createLiveFeedSessionToken(): Promise<{ token: string; expires_in: number }> {
   const res = await fetch(`${API_BASE}/api/live-camera/session-token`, { method: 'POST' });
   if (!res.ok) {

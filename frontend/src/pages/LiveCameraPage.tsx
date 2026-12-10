@@ -130,7 +130,7 @@ const SurveillanceCameraLogo: React.FC<{
         </div>
         <p className="text-[11px] sm:text-xs text-zinc-400 max-w-[280px] leading-relaxed mx-auto">
           {streamSource === 'mobile'
-            ? 'Open scanner URL on your smartphone. Video feed and AI plates will appear automatically.'
+            ? 'Start the phone camera and wait for its first analyzed frame. If this stays empty, check the upload status below the phone controls.'
             : 'Laptop camera is paused. Click below to start local optical surveillance.'}
         </p>
       </div>
@@ -359,20 +359,20 @@ export const LiveCameraPage: React.FC = () => {
       }
     };
 
-    // Watchdog timer: checks every 600ms if incoming frames have stopped
+    // CPU inference can take several seconds; keep the last frame visible between uploads.
     watchdogInterval = setInterval(() => {
-      if (lastFrameReceivedRef.current > 0 && Date.now() - lastFrameReceivedRef.current > 2500) {
+      if (lastFrameReceivedRef.current > 0 && Date.now() - lastFrameReceivedRef.current > 15000) {
         lastFrameReceivedRef.current = 0;
         setIsMobileFeedActive(false);
-        setLiveData(null); // Clear frame so it doesn't hang on previous frame!
+        setLiveData(null);
       }
     }, 600);
 
-    // Only set live data on mount if the latest frame is actually active right now (< 2500ms)
+    // Restore a recent frame when the dashboard is opened during an active scan.
     fetchLatestLiveFrame().then((latest) => {
       if (latest && isMounted && latest.timestamp && latest.image_data) {
         const frameAgeMs = Date.now() - new Date(latest.timestamp).getTime();
-        if (frameAgeMs < 2500) {
+        if (frameAgeMs < 15000) {
           lastFrameReceivedRef.current = Date.now();
           setIsMobileFeedActive(true);
           handleIncomingFrame(latest);

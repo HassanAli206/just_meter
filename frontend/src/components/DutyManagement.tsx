@@ -70,7 +70,7 @@ export const DutyManagement: React.FC = () => {
     {!observations.items.length && <p className="text-sm text-slate-400">No matching observations. New accepted vehicle detections will appear here.</p>}
     {observations.items.map(o => <div key={o.id} className="rounded-lg bg-slate-900 p-3 space-y-2">
       <p className="text-sm">{o.plate_number} · {new Date(o.timestamp).toLocaleString()} · {o.camera_area} · {o.status}</p>
-      <a className="text-xs text-sky-300 underline" href={snapshotUrl(o.image)} target="_blank" rel="noreferrer">Open captured evidence</a>
+      {o.image ? <a className="text-xs text-sky-300 underline" href={snapshotUrl(o.image)} target="_blank" rel="noreferrer">Open captured evidence</a> : <p className="text-xs text-slate-500">No image retained for this observation</p>}
       <DutyVerificationPanel duty={o.duty_verification} />
       {reviewer && o.duty_verification.reviewable.length > 0 && !o.duty_verification.review && <button className={button} disabled={busy} onClick={() => { setSelected(o.id); setDestination('UNRESOLVED'); setPurpose('UNRESOLVED'); setNotes(''); }}>Review destination and purpose</button>}
       {selected === o.id && <form className="space-y-2" onSubmit={e => { e.preventDefault(); void perform(async () => {
