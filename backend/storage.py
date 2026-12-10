@@ -281,6 +281,7 @@ class DetectionStore(ReconciliationStore, CameraStore, Records, TrackingStore, M
     def save_plate_recognition(
         self, frame: np.ndarray, plate: dict, analysis: dict, detection_event_id: str,
         camera_id: str, camera_area: str, track_id: str = "", event: dict | None = None,
+        archive_crop: bool = True,
     ) -> dict:
         recognition_id = f"ANPR-{uuid4().hex[:12].upper()}"
         now = get_local_now()
@@ -289,9 +290,10 @@ class DetectionStore(ReconciliationStore, CameraStore, Records, TrackingStore, M
         x1, x2 = max(0, min(x1, width)), max(0, min(x2, width))
         y1, y2 = max(0, min(y1, height)), max(0, min(y2, height))
         crop_name = ""
-        if x2 > x1 and y2 > y1:
+        if archive_crop and x2 > x1 and y2 > y1:
             crop_name = f"plates/{recognition_id}.jpg"
-            cv2.imwrite(str(settings.snapshots_dir / crop_name), frame[y1:y2, x1:x2])
+            if not cv2.imwrite(str(settings.snapshots_dir / crop_name), frame[y1:y2, x1:x2]):
+                raise RuntimeError("Could not archive plate crop")
         row = {
             "recognition_id": recognition_id,
             "detection_event_id": detection_event_id,
@@ -317,6 +319,28 @@ class DetectionStore(ReconciliationStore, CameraStore, Records, TrackingStore, M
         }
         self._append("plate_recognition_path", row)
         return row
+
+    def archive_plate_crop(self, frame: np.ndarray, recognition: dict, bbox: list[int]) -> dict:
+        """Retain a crop only when a recognition needs review or case evidence."""
+        if recognition.get("plate_crop"):
+            return recognition
+        height, width = frame.shape[:2]
+        x1, y1, x2, y2 = [int(v) for v in bbox]
+        x1, x2 = max(0, min(x1, width)), max(0, min(x2, width))
+        y1, y2 = max(0, min(y1, height)), max(0, min(y2, height))
+        if x2 <= x1 or y2 <= y1:
+            return recognition
+        crop_name = f"plates/{recognition['recognition_id']}.jpg"
+        if not cv2.imwrite(str(settings.snapshots_dir / crop_name), frame[y1:y2, x1:x2]):
+            raise RuntimeError("Could not archive plate crop")
+        with self._lock:
+            rows = list(self._rows("plate_recognition_path"))
+            for row in rows:
+                if row.get("recognition_id") == recognition["recognition_id"]:
+                    row["plate_crop"] = crop_name
+                    self._replace("plate_recognition_path", rows)
+                    return row
+        raise RuntimeError("Recognition disappeared while archiving plate crop")
 
     def get_plate_recognitions(self, status: str | None = None, limit: int = 200) -> list[dict]:
         with self._lock:
@@ -527,7 +551,8 @@ class DetectionStore(ReconciliationStore, CameraStore, Records, TrackingStore, M
              accuracy: float | None, vehicle_type: str | None, camera_area: str,
              approved_vehicle: dict[str, str] | None = None,
              compliance: dict | None = None,
-             event_timestamp: datetime | None = None) -> tuple[bool, str | None]:
+             event_timestamp: datetime | None = None,
+             save_snapshot: bool = True) -> tuple[bool, str | None]:
         now = get_local_now()
         detected_at = event_timestamp or now
         normalized = normalize_plate(plate["plate_number"])
@@ -553,9 +578,11 @@ class DetectionStore(ReconciliationStore, CameraStore, Records, TrackingStore, M
                 policy, result = self._score_current_risk(session, compliance, normalized, detected_at, approved_vehicle)
                 compliance.update(result)
             safe_plate = normalized[:32] or "unknown"
-            filename = f"{safe_plate}_{uuid4().hex}.jpg"
-            if not cv2.imwrite(str(settings.snapshots_dir / filename), frame):
-                raise RuntimeError("Could not write snapshot")
+            filename = ""
+            if save_snapshot:
+                filename = f"{safe_plate}_{uuid4().hex}.jpg"
+                if not cv2.imwrite(str(settings.snapshots_dir / filename), frame):
+                    raise RuntimeError("Could not write snapshot")
             row = {
                 "_record_key": record_key, "recognition_id": plate.get("recognition_id", ""),
                 "track_id": plate.get("track_id", ""),

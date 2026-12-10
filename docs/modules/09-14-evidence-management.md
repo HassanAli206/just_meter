@@ -4,16 +4,16 @@
 
 ## Status
 
-**Historical estimate:** 80% under the original 18-module rubric. See [current original-scope status](implementation-status.md); this estimate is not a current validation result.
+**Current estimate:** 70% under the original 18-module rubric. See [current original-scope status](implementation-status.md); this is a functional-coverage estimate, not a production-readiness result.
 
-The module creates a unified evidence record for every plate recognition, preserves the full camera frame and plate crop, calculates SHA-256 hashes, detects file modification, supports officer review, links qualifying violations/challans, and exports a portable evidence package.
+The module creates evidence records for plate reads needing manual review and saved registered-vehicle findings with a violation or unresolved compliance decision. It preserves the full camera frame and plate crop for these records, calculates SHA-256 hashes, detects file modification, supports officer review, links qualifying violations/challans, and exports a portable evidence package. Routine accepted reads and frames without a plate retain event/recognition metadata but do not create new images or evidence records.
 
 ## Scope coverage
 
 | Requirement | Implementation |
 |---|---|
-| Detection archive | Full frame stored once per detection event |
-| Plate evidence | Individual ANPR plate crop |
+| Detection archive | Full frame stored once per event when review or case evidence is needed |
+| Plate evidence | Individual ANPR plate crop for retained evidence |
 | OCR metadata | Plate text, confidence, recognition ID |
 | Camera metadata | Camera ID, area, timestamp, frame dimensions, GPS |
 | Record links | Detection, ANPR, violation, and challan ID fields |
@@ -28,6 +28,8 @@ The module creates a unified evidence record for every plate recognition, preser
 - `case_status`: `UNASSIGNED`, `ATTACHED_TO_VIOLATION`, or `ATTACHED_TO_CHALLAN`.
 
 The pipeline links accepted registered-vehicle sightings and evidence to generic compliance results. Existing historical case associations remain readable. The original scope's evidence requirements should be assessed against the evidence custody and review features documented here.
+
+Routine lawful and unknown-plate sightings keep their metadata and an empty image path. Duplicate observations do not create new evidence. Previously archived images remain available; this change does not delete or reclassify historical records. The Evidence page therefore may still show older routine captures.
 
 ## Integrity model
 

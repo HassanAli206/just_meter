@@ -28,8 +28,9 @@ For required files, environment variables, alternate ports, mobile scanning, tes
 - [Database and risk architecture](docs/database-and-risk.md)
 - [Automated supervisory alerts](docs/modules/automated-supervisory-alerts.md)
 - [Detailed Docker commands](docs/setup-and-commands.md)
+- [Demo runbook and manual test checklist](docs/demo-runbook.md)
 
-The **64/90 (71.1%)** estimate is the existing original-scope implementation estimate, not an AI accuracy result or production-readiness measure. Scope v2 remains a pending proposal and does not replace the current 18-module evaluation.
+The **66/90 (73.3%)** estimate is the current original-scope functional-coverage estimate, not an AI accuracy result or production-readiness measure. Scope v2 remains a pending proposal and does not replace the current 18-module evaluation.
 
 ## Repository handoff
 

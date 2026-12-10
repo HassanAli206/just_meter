@@ -16,14 +16,14 @@ Docker Desktop and Docker Compose are the only required runtime dependencies. Po
 |---|---|---|
 | Frontend dashboard | <http://localhost:5173> (configurable with `FRONTEND_PORT`) | Administrative and live-monitoring interface |
 | PostgreSQL | Internal `db:5432`; host `127.0.0.1:5433` (configurable with `POSTGRES_PORT`) | Persistent relational records and versioned risk policies |
-| Backend API | <http://localhost:8000> | FastAPI application and camera ingestion |
-| API documentation | <http://localhost:8000/docs> | Interactive Swagger documentation |
-| Laptop/mobile scanner page | <http://localhost:8000> | Direct camera capture page |
-| WhatsApp bridge | <http://localhost:5005> | Optional WhatsApp session and dispatch service |
+| Backend API | <http://localhost:8000> (configurable with `BACKEND_PORT`) | FastAPI application and camera ingestion |
+| API documentation | <http://localhost:8000/docs> (same port override) | Interactive Swagger documentation |
+| Laptop/mobile scanner page | <http://localhost:8000> (same port override) | Direct camera capture page |
+| WhatsApp bridge | <http://127.0.0.1:5005/status> | Optional local-only WhatsApp session; pair through dashboard |
 | Alert worker | No host port | PostgreSQL-backed supervisory email queue; external delivery is disabled until configured |
 | Mobile HTTPS scanner | URL printed by optional `mobile-tunnel` service | HTTPS tunnel for mobile camera permission |
 
-The addresses above use project defaults. Set local overrides in your ignored `.env` if those ports are unavailable. Start the optional tunnel with `docker compose --profile mobile up -d mobile-tunnel`, copy its HTTPS URL into `MOBILE_SCANNER_URL`, and recreate the frontend service.
+The addresses above use project defaults. Set local overrides in your ignored `.env` if those ports are unavailable. Start the optional tunnel with `docker compose --profile mobile up -d mobile-tunnel`. The dashboard checks the tunnel and uses its current HTTPS URL when pairing; no URL copy or frontend restart is needed after a tunnel restart. `MOBILE_SCANNER_URL` is only for a separately managed HTTPS tunnel; recreate the backend after changing that setting.
 
 The public tunnel works only while the computer, Docker Desktop, backend, and `mobile-tunnel` container are running.
 
@@ -252,6 +252,7 @@ docker compose logs --tail 50 mobile-tunnel
 ```
 
 Quick tunnels are intended for demonstrations and do not provide a production uptime guarantee.
+If the tunnel restarts, close any old pairing QR and generate a new one. An already open phone page also needs the new link. The dashboard reports an unavailable tunnel instead of issuing a stale QR.
 
 ### Port already in use
 

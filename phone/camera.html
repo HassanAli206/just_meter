@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Mobile ANPR Camera Scanner</title>
   <style>
     :root { color-scheme: dark; --primary: #38bdf8; --success: #45d483; --danger: #f43f5e; --warning: #fbbf24; }
@@ -12,15 +13,18 @@
       background: #090d14;
       color: #edf2f7;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      max-width: 800px;
+      width: min(100%, 900px);
+      min-height: 100dvh;
       margin: auto;
-      padding: 16px;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      overflow-x: hidden;
     }
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       margin-bottom: 12px;
+      gap: 10px;
     }
     h1 {
       margin: 0;
@@ -48,6 +52,8 @@
     }
     .area-select {
       margin-bottom: 12px;
+      display: grid;
+      gap: 10px;
     }
     label {
       display: block;
@@ -56,9 +62,9 @@
       color: #94a3b8;
       text-transform: uppercase;
       letter-spacing: 0.5px;
-      margin-bottom: 4px;
+      margin-bottom: 5px;
     }
-    select {
+    select, input {
       background: #131d2a;
       color: #edf2f7;
       width: 100%;
@@ -68,8 +74,10 @@
       font-size: 0.95rem;
       outline: none;
       transition: border-color 0.2s;
+      min-width: 0;
+      min-height: 44px;
     }
-    select:focus { border-color: var(--primary); }
+    select:focus, input:focus { border-color: var(--primary); }
     
     /* Viewport Container for Video + Overlay Canvas */
     .viewport-wrapper {
@@ -79,7 +87,7 @@
       border-radius: 16px;
       overflow: hidden;
       box-shadow: 0 10px 30px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08);
-      aspect-ratio: 16/9;
+      aspect-ratio: var(--camera-ratio, 4/3);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -87,7 +95,7 @@
     video {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
     }
     #overlay {
@@ -142,6 +150,11 @@
       grid-template-columns: 1fr 1fr;
       gap: 10px;
       margin-top: 14px;
+      position: sticky;
+      bottom: 0;
+      z-index: 10;
+      padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+      background: #090d14;
     }
     button {
       border: 0;
@@ -155,6 +168,9 @@
       justify-content: center;
       gap: 8px;
       transition: all 0.2s;
+      min-width: 0;
+      min-height: 48px;
+      touch-action: manipulation;
     }
     #start {
       background: linear-gradient(135deg, #38bdf8, #2563eb);
@@ -181,12 +197,14 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      overflow-wrap: anywhere;
     }
     #results {
       margin-top: 10px;
       display: flex;
       flex-direction: column;
       gap: 8px;
+      min-width: 0;
     }
     .plate-card {
       background: #131d2a;
@@ -205,6 +223,8 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 4px;
+      gap: 6px;
+      flex-wrap: wrap;
     }
     .plate-number {
       font-family: monospace;
@@ -212,6 +232,7 @@
       font-weight: 800;
       letter-spacing: 1px;
       color: #fff;
+      overflow-wrap: anywhere;
     }
     .plate-conf {
       font-size: 0.75rem;
@@ -222,6 +243,7 @@
       font-size: 0.8rem;
       color: #cbd5e1;
       line-height: 1.4;
+      overflow-wrap: anywhere;
     }
     .tag-violation {
       display: inline-block;
@@ -245,6 +267,23 @@
       font-size: 0.7rem;
       border: 1px solid rgba(69, 212, 131, 0.4);
     }
+    @media (min-width: 560px) {
+      .area-select { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 380px) {
+      h1 { font-size: 1.05rem; }
+      .badge { font-size: 0.58rem; white-space: nowrap; }
+      p.desc { font-size: 0.8rem; }
+      button { padding: 11px 8px; font-size: 0.85rem; }
+      .hud-telemetry { font-size: 0.6rem; }
+      .hud-tag, .hud-live { padding: 4px 5px; }
+    }
+    @media (orientation: landscape) and (max-height: 520px) {
+      body { padding-top: 8px; }
+      .header { margin-bottom: 6px; }
+      p.desc { margin-bottom: 8px; }
+      .area-select { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
   </style>
 </head>
 <body>
@@ -258,15 +297,21 @@
   <p class="desc">Point camera at oncoming traffic. Real-time AI detects vehicles & license plates and syncs to the Web Dashboard.</p>
 
   <div class="area-select">
-    <label for="camera-area">Camera Location Area</label>
-    <select id="camera-area" required>
-      <option value="">Select camera area…</option>
-      <option selected>Mzd. Division</option>
-      <option>Mirpur Division</option>
-      <option>Poonch Division</option>
-      <option>Federal Territory</option>
-      <option>Pakistan Provinces</option>
-    </select>
+    <div>
+      <label for="camera-id">Registered Camera ID</label>
+      <input id="camera-id" value="CAM-001" maxlength="100" required>
+    </div>
+    <div>
+      <label for="camera-area">Camera Location Area</label>
+      <select id="camera-area" required>
+        <option value="">Select camera area…</option>
+        <option selected>Mzd. Division</option>
+        <option>Mirpur Division</option>
+        <option>Poonch Division</option>
+        <option>Federal Territory</option>
+        <option>Pakistan Provinces</option>
+      </select>
+    </div>
   </div>
 
   <div class="viewport-wrapper">
@@ -299,29 +344,45 @@
 
   <script>
     const video = document.querySelector('#video');
+    const viewport = document.querySelector('.viewport-wrapper');
     const overlay = document.querySelector('#overlay');
     const canvas = document.querySelector('#canvas');
     const status = document.querySelector('#status');
     const results = document.querySelector('#results');
     const cameraArea = document.querySelector('#camera-area');
+    const cameraIdInput = document.querySelector('#camera-id');
+    const pairingParams = new URLSearchParams(window.location.search);
+    if (pairingParams.get('camera_id')) cameraIdInput.value = pairingParams.get('camera_id');
+    if ([...cameraArea.options].some(option => option.value === pairingParams.get('camera_area'))) {
+      cameraArea.value = pairingParams.get('camera_area');
+    }
     const hudArea = document.querySelector('#hud-area');
     const hudFps = document.querySelector('#hud-fps');
     const ctx = overlay.getContext('2d');
 
-    let stream, timer, running = false, position = {};
+    let stream, running = false, starting = false, position = {}, locationWatchId = null;
     let latestDetections = { vehicles: [], plates: [] };
     let clearOverlayTimer = null;
 
     cameraArea.addEventListener('change', () => {
       hudArea.textContent = 'AREA: ' + (cameraArea.value || 'None');
     });
+    hudArea.textContent = 'AREA: ' + (cameraArea.value || 'None');
+    function syncPreviewRatio() {
+      if (video.videoWidth && video.videoHeight) {
+        viewport.style.setProperty('--camera-ratio', `${video.videoWidth} / ${video.videoHeight}`);
+        syncOverlayDimensions();
+      }
+    }
+    video.addEventListener('loadedmetadata', syncPreviewRatio);
+    video.addEventListener('resize', syncPreviewRatio);
 
     function locate() {
       if (!navigator.geolocation) {
         status.textContent = 'Location not supported; detections saved without GPS.';
         return;
       }
-      navigator.geolocation.watchPosition(
+      locationWatchId = navigator.geolocation.watchPosition(
         p => {
           position = { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy };
         },
@@ -409,45 +470,56 @@
     }
 
     let isCapturing = false;
+    let activeUploadController = null;
+    let uploadFailed = false;
 
     async function capture() {
       if (!running || video.videoWidth === 0 || isCapturing) return;
       isCapturing = true;
-
-      // Optimize frame resolution for fast upload & inference (max width 960)
-      const maxW = 960;
-      let targetW = video.videoWidth;
-      let targetH = video.videoHeight;
-      if (targetW > maxW) {
-        const scale = maxW / targetW;
-        targetW = maxW;
-        targetH = Math.round(targetH * scale);
-      }
-
-      canvas.width = targetW;
-      canvas.height = targetH;
-      canvas.getContext('2d').drawImage(video, 0, 0, targetW, targetH);
-
-      const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.70));
-      const form = new FormData();
-      form.append('file', blob, 'frame.jpg');
-      form.append('camera_area', cameraArea.value);
-      for (const [key, value] of Object.entries(position)) {
-        form.append(key === 'accuracy' ? 'location_accuracy_m' : key, value);
-      }
-
+      let uploadTimeout = null;
       try {
+        // Keep mobile uploads small enough for the tunnel and CPU inference.
+        const maxW = 960;
+        let targetW = video.videoWidth;
+        let targetH = video.videoHeight;
+        if (targetW > maxW) {
+          const scale = maxW / targetW;
+          targetW = maxW;
+          targetH = Math.round(targetH * scale);
+        }
+        canvas.width = targetW;
+        canvas.height = targetH;
+        canvas.getContext('2d').drawImage(video, 0, 0, targetW, targetH);
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.70));
+        if (!blob || !running) return;
+        const form = new FormData();
+        form.append('file', blob, 'frame.jpg');
+        form.append('camera_area', cameraArea.value);
+        form.append('camera_id', cameraIdInput.value.trim());
+        for (const [key, value] of Object.entries(position)) {
+          form.append(key === 'accuracy' ? 'location_accuracy_m' : key, value);
+        }
+
         const startTime = Date.now();
         hudFps.textContent = 'SCANNING…';
+        status.textContent = 'Analyzing camera frame…';
         const cameraToken = new URLSearchParams(window.location.search).get('token');
+        activeUploadController = new AbortController();
+        uploadTimeout = setTimeout(() => activeUploadController?.abort(), 30000);
         const res = await fetch('/camera/frame', {
           method: 'POST',
           body: form,
           headers: cameraToken ? { Authorization: `Bearer ${cameraToken}` } : {},
+          signal: activeUploadController.signal,
         });
-        if (!res.ok) throw Error(await res.text());
+        if (res.status === 401) throw new Error('Pairing expired. Generate and scan a new QR code.');
+        if (!res.ok) {
+          const error = await res.json().catch(() => ({}));
+          throw new Error(error.detail || `Camera upload failed (${res.status}).`);
+        }
         const data = await res.json();
-        
+        if (!running) return;
+        uploadFailed = false;
         const latency = Date.now() - startTime;
         hudFps.textContent = `${latency}ms`;
 
@@ -455,11 +527,16 @@
         drawBoundingBoxes(data.vehicles || [], data.plates || []);
         show(data);
 
-        status.textContent = `Found ${data.vehicles.length} vehicle(s), ${data.plates.length} plate(s). GPS: ${data.latitude == null ? 'not available' : 'recorded'}`;
+        status.textContent = `Found ${(data.vehicles || []).length} vehicle(s), ${(data.plates || []).length} plate(s). GPS: ${data.latitude == null ? 'not available' : 'recorded'}`;
       } catch (e) {
         hudFps.textContent = 'ERR';
-        status.textContent = 'Upload/analysis: ' + e.message;
+        uploadFailed = true;
+        if (running) status.textContent = e.name === 'AbortError'
+          ? 'Upload timed out. Checking connection and retrying…'
+          : 'Upload/analysis: ' + e.message;
       } finally {
+        if (uploadTimeout !== null) clearTimeout(uploadTimeout);
+        activeUploadController = null;
         isCapturing = false;
       }
     }
@@ -467,9 +544,12 @@
     async function startContinuousScannerLoop() {
       while (running) {
         await capture();
-        // Short 120ms pause between frames for continuous real-time scanning
-        await new Promise(r => setTimeout(r, 120));
+        await new Promise(r => setTimeout(r, uploadFailed ? 1500 : 300));
       }
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
     }
 
     function show(data) {
@@ -477,7 +557,14 @@
         results.innerHTML = '<div style="color:#64748b;font-size:0.8rem;text-align:center;padding:8px">No readable plate in current frame.</div>';
         return;
       }
-      results.innerHTML = data.plates.map(p => {
+      results.innerHTML = data.plates.map(raw => {
+        const p = { ...raw,
+          plate_number: escapeHtml(raw.plate_number), reason: escapeHtml(raw.reason),
+          government_match: raw.government_match ? { ...raw.government_match,
+            department: escapeHtml(raw.government_match.department),
+            vehicle_id: escapeHtml(raw.government_match.vehicle_id) } : null,
+          compliance: raw.compliance ? { ...raw.compliance,
+            violation_criteria: escapeHtml(raw.compliance.violation_criteria) } : null };
         const c = p.compliance;
         const isViolation = c && c.status === 'VIOLATION';
         const isLawful = c && c.status === 'LAWFUL';
@@ -507,41 +594,67 @@
     }
 
     document.querySelector('#start').onclick = async () => {
-      if (!cameraArea.value) {
-        status.textContent = 'Please select the camera location area first.';
-        cameraArea.focus();
+      if (running || starting) return;
+      if (!cameraArea.value || !cameraIdInput.value.trim()) {
+        status.textContent = 'Select a registered camera ID and area first.';
+        (cameraIdInput.value.trim() ? cameraArea : cameraIdInput).focus();
         return;
       }
+      starting = true;
+      document.querySelector('#start').disabled = true;
+      status.textContent = 'Requesting camera access…';
       try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera requires an HTTPS page and browser permission.');
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false
         });
         video.srcObject = stream;
+        await video.play();
+        if (!video.videoWidth) {
+          await Promise.race([
+            new Promise(resolve => video.addEventListener('loadedmetadata', resolve, { once: true })),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Camera opened but no video frames arrived.')), 10000)),
+          ]);
+        }
         running = true;
         cameraArea.disabled = true;
+        cameraIdInput.disabled = true;
         locate();
         startContinuousScannerLoop();
-        document.querySelector('#start').disabled = true;
         document.querySelector('#stop').disabled = false;
-        status.textContent = 'Camera active in ' + cameraArea.value + '.';
+        status.textContent = 'Camera active. Sending first frame for analysis…';
         hudFps.textContent = 'ACTIVE';
       } catch (e) {
+        stream?.getTracks().forEach(t => t.stop());
+        video.srcObject = null;
+        document.querySelector('#start').disabled = false;
         status.textContent = 'Cannot open camera: ' + e.message;
+      } finally {
+        starting = false;
       }
     };
 
     document.querySelector('#stop').onclick = () => {
       running = false;
+      activeUploadController?.abort();
+      if (locationWatchId !== null) { navigator.geolocation.clearWatch(locationWatchId); locationWatchId = null; }
+      position = {};
       stream?.getTracks().forEach(t => t.stop());
       video.srcObject = null;
       ctx.clearRect(0, 0, overlay.width, overlay.height);
       cameraArea.disabled = false;
+      cameraIdInput.disabled = false;
       document.querySelector('#start').disabled = false;
       document.querySelector('#stop').disabled = true;
       status.textContent = 'Camera stopped.';
       hudFps.textContent = 'STANDBY';
     };
+    window.addEventListener('pagehide', () => {
+      running = false;
+      if (locationWatchId !== null) navigator.geolocation.clearWatch(locationWatchId);
+      stream?.getTracks().forEach(t => t.stop());
+    });
   </script>
 </body>
 </html>

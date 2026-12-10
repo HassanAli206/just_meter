@@ -159,7 +159,7 @@ export const ExecutiveDashboardPage: React.FC<{ onNavigate: (tab: Destination) =
         </section>
       </div>
 
-      <section className={panel}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Department activity</h2>{openRecords('spotted', 'Open sightings log')}</div>
+      <details className={panel}><summary className="cursor-pointer font-semibold">Department activity</summary><div className="mt-4 flex justify-end">{openRecords('spotted', 'Open sightings log')}</div>
         <p className="mt-1 text-xs text-slate-400">Observed vehicles are distinct registered identities where available. Sightings do not measure mileage or duty utilization.</p>
         <div className="mt-4 overflow-x-auto"><table className="w-full whitespace-nowrap text-right text-sm">
           <thead className="text-xs text-slate-400"><tr><th className="pb-3 pr-6 text-left">Department</th>
@@ -168,7 +168,7 @@ export const ExecutiveDashboardPage: React.FC<{ onNavigate: (tab: Destination) =
             <th className="py-3 pr-6 text-left font-medium">{row.department}</th>
             {[row.registered_vehicles, row.observed_vehicles, row.sightings, row.lawful, row.violations, row.review_required, row.open_tasks].map((count, i) => <td key={i} className="px-3 tabular-nums">{number(count)}</td>)}</tr>)}</tbody>
         </table>{!data.departments.length && <p className="py-4 text-sm text-slate-400">No registry or activity data available.</p>}</div>
-      </section>
+      </details>
 
       <section className={panel}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Officer review alerts</h2>{openRecords('violations', 'Open full review queue')}</div>
         <p className="mt-1 text-xs text-slate-400">Showing the highest-scored {data.alerts.length} of {summary.open_tasks} open tasks for sightings in this selection. Acknowledgment records receipt.</p>
@@ -185,14 +185,17 @@ export const ExecutiveDashboardPage: React.FC<{ onNavigate: (tab: Destination) =
           {!data.alerts.length && <p className="text-sm text-slate-400">No open review alerts for this selection.</p>}
         </div>
       </section>
-      {user?.role !== "Auditor" && <SourceReassessmentPanel />}
-      {(user?.role === 'Administrator' || user?.role === 'Supervisory Officer') && <SupervisoryAlertsPanel />}
-      <section className={panel}><h2 className="font-semibold">Recorded finding counts (legacy grouping)</h2>
+      {user?.role !== 'Auditor' &&
+        <details className={panel}><summary className="cursor-pointer font-semibold">Additional review queues</summary>
+          <div className="mt-4 space-y-4">{user?.role !== 'Auditor' && <SourceReassessmentPanel />}
+            {(user?.role === 'Administrator' || user?.role === 'Supervisory Officer') && <SupervisoryAlertsPanel />}</div>
+        </details>}
+      <details className={panel}><summary className="cursor-pointer font-semibold">Recorded finding counts (legacy grouping)</summary>
         <div className="mt-3 flex flex-wrap gap-8"><p><strong className="mr-2 text-2xl">{summary.warning_stage_vehicles}</strong><span className="text-sm text-slate-300">vehicles with up to three findings</span></p>
           <p><strong className="mr-2 text-2xl">{summary.challan_eligible_vehicles}</strong><span className="text-sm text-slate-300">vehicles with four or more findings</span></p></div>
         <p className="my-3 text-xs text-slate-400">Counts group recorded sightings through the selected end date. They do not represent confirmed independent incidents or formal challan eligibility. Formal penalties require an approved institutional policy.</p>
         {openRecords('violations', 'Open enforcement records')}
-      </section>
+      </details>
       <p className="text-xs text-slate-500">Links open the full operational pages; dashboard filters apply only to this overview.</p>
     </>}
   </div>;

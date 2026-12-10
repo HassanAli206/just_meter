@@ -198,6 +198,16 @@ export function fetchDigitalTwin(id: number, params: URLSearchParams, signal?: A
   return twinRequest<DigitalTwin>(`${id}/digital-twin`, params, signal);
 }
 
+export interface MisuseWatch {
+  status: 'WATCH' | 'REVIEW' | 'INSUFFICIENT_HISTORY' | 'NO_ELEVATED_PATTERN';
+  horizon_days: number; method: string; recent_violation_days: number; previous_violation_days: number;
+  recent_incidents: number; signals: { code: string; detail: string }[];
+  evidence: { incident_id: number; observed_at: string; criteria: string[] }[]; note: string;
+}
+export function fetchMisuseWatch(id: number, signal?: AbortSignal) {
+  return twinRequest<MisuseWatch>(`${id}/misuse-watch`, new URLSearchParams(), signal);
+}
+
 export interface MovementEvent {
   id: number;
   kind: 'sighting' | 'checkpoint_crossing' | 'confirmed_link';
@@ -852,6 +862,47 @@ export async function createMobileCameraSessionToken(): Promise<{ token: string;
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || 'Could not create a mobile camera session');
+  }
+  return res.json();
+}
+
+export async function fetchMobileScannerUrl(): Promise<string> {
+  const res = await fetch(`${API_BASE}/api/camera/tunnel-url`, { cache: 'no-store' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Could not reach the mobile camera tunnel');
+  }
+  const data = await res.json() as { url: string };
+  return data.url;
+}
+
+export interface ModelMonitoringSnapshot {
+  period_days: number;
+  window_start: string;
+  window_end: string;
+  camera_id: string;
+  sample_limited: boolean;
+  sample_limit: number;
+  recognitions: {
+    count: number;
+    confidence: { count: number; mean: number | null; bands: Array<{ label: string; count: number }> };
+    review_status: Record<string, number>;
+    human_reviewed: number;
+    human_corrected: number;
+    ocr_models: Array<{ name: string; count: number }>;
+  };
+  detection: { frames: number; vehicle_boxes: number; models: Array<{ name: string; count: number }> };
+  cameras: Array<{ camera_id: string; frames: number; vehicle_boxes: number; recognitions: number; review_required: number; mean_confidence: number | null }>;
+  accuracy: { status: string; reason: string };
+}
+
+export async function fetchModelMonitoring(days: number, cameraId = ''): Promise<ModelMonitoringSnapshot> {
+  const params = new URLSearchParams({ days: String(days) });
+  if (cameraId) params.set('camera_id', cameraId);
+  const res = await fetch(`${API_BASE}/api/model-monitoring?${params}`, { cache: 'no-store' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Could not load model monitoring');
   }
   return res.json();
 }

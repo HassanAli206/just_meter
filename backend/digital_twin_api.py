@@ -49,4 +49,11 @@ def create_digital_twin_router(get_store):
     def by_id(vehicle_id: int, params=Depends(options)):
         return profile(vehicle_id, params)
 
+    @router.get("/{vehicle_id}/misuse-watch")
+    def watch(vehicle_id: int):
+        result = get_store().vehicle_misuse_watch(vehicle_id)
+        if result is None:
+            raise HTTPException(404, "Vehicle not found in the registry")
+        return result
+
     return router

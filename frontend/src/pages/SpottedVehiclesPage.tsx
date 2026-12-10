@@ -332,7 +332,7 @@ export const SpottedVehiclesPage: React.FC = () => {
                       {/* Snapshot Thumbnail */}
                       <td className="w-16">
                         <div className="w-14 h-11 rounded-lg bg-black/60 border border-slate-700 overflow-hidden relative group">
-                          <img
+                          {s.image ? <img
                             src={imageUrl}
                             alt={s.plate_number}
                             className="w-full h-full object-cover group-hover:scale-110 transition-transform"
@@ -340,7 +340,7 @@ export const SpottedVehiclesPage: React.FC = () => {
                               (e.target as HTMLImageElement).src =
                                 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%2364748b"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>';
                             }}
-                          />
+                          /> : <span className="flex h-full items-center justify-center text-[9px] text-slate-500 text-center px-1">No image retained</span>}
                         </div>
                       </td>
 

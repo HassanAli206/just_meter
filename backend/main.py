@@ -6,6 +6,8 @@ import base64
 import io
 import hashlib
 import json
+import os
+import re
 from datetime import date, datetime
 from pathlib import Path
 import tempfile
@@ -15,6 +17,7 @@ from threading import Lock
 from uuid import uuid4
 
 import cv2
+import httpx
 import numpy as np
 from fastapi import (
     FastAPI,
@@ -40,6 +43,7 @@ from .anpr import analyze_plate_text, is_valid_plate, normalize_plate_text
 from .compliance_engine import evaluate_compliance
 from .geofencing import validate_geofence
 from .detectors import detectors
+from .model_monitoring import model_monitoring_snapshot
 from .mailer import (
     format_whatsapp_message,
     generate_email_html,
@@ -177,6 +181,8 @@ app.mount("/snapshots", StaticFiles(directory=settings.snapshots_dir), name="sna
 def _roles_for_request(method: str, path: str) -> set[str]:
     """Central role policy: auditors can read; officers can operate; admin configures."""
     method = method.upper()
+    if path == "/api/model-monitoring" and method == "GET":
+        return {"Administrator", "Auditor"}
     if path in {"/api/auth/me", "/api/auth/logout", "/api/departments"}:
         return {"Administrator", "Transport Officer", "Supervisory Officer", "Auditor"}
     if path.startswith("/api/reports/") and method == "GET":
@@ -359,6 +365,30 @@ def camera_areas() -> list[str]:
     return list(CAMERA_AREAS)
 
 
+@app.get("/api/camera/tunnel-url")
+def current_mobile_tunnel_url() -> dict[str, str]:
+    """Return the live HTTPS scanner address, verifying that it reaches this backend."""
+    tunnel_log = Path("/app/mobile-tunnel/url.log")
+    if tunnel_log.exists():
+        matches = re.findall(r"your url is:\s*(https://[a-z0-9-]+\.loca\.lt)",
+                             tunnel_log.read_text(encoding="utf-8", errors="replace"))
+        if not matches:
+            raise HTTPException(503, "The mobile tunnel is starting. Try pairing again shortly.")
+        url = matches[-1]
+    else:
+        url = os.getenv("MOBILE_SCANNER_URL", "").strip().rstrip("/")
+        if not url.startswith("https://"):
+            raise HTTPException(503, "Start the mobile tunnel or configure an HTTPS scanner URL.")
+
+    try:
+        response = httpx.get(f"{url}/health", timeout=5.0)
+        if response.status_code != 200 or response.json().get("status") != "ok":
+            raise ValueError("The scanner link does not reach the backend")
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(503, "The mobile tunnel is unavailable. Check its container and try again.") from None
+    return {"url": url}
+
+
 @app.post("/api/camera/session-token")
 def create_mobile_camera_session(request: Request) -> dict:
     """Issue a short-lived, upload-only token for the paired mobile scanner."""
@@ -513,7 +543,7 @@ def _process_observation_plates(frame, event, raw_plates, camera_area, latitude=
         if review_only(event):
             analysis.update(review_status="REVIEW_REQUIRED", review_reason="UNVERIFIED_CAPTURE_TIME")
         recognition = store.save_plate_recognition(frame, plate, analysis, event["event_id"],
-            event["camera_id"], camera_area, track_id, event,
+            event["camera_id"], camera_area, track_id, event, archive_crop=False,
         )
         enriched_plate = {
             **plate,
@@ -525,6 +555,8 @@ def _process_observation_plates(frame, event, raw_plates, camera_area, latitude=
         }
         detected_vehicle_type = matched_vehicle["label"] if matched_vehicle else None
         if analysis["review_status"] != "ACCEPTED":
+            recognition = store.archive_plate_crop(frame, recognition, plate["bbox"])
+            enriched_plate["plate_crop"] = recognition["plate_crop"]
             review_decision = {
                 "status": "REVIEW_REQUIRED",
                 "violation_criteria": "",
@@ -557,23 +589,25 @@ def _process_observation_plates(frame, event, raw_plates, camera_area, latitude=
             },
             latitude, longitude, location_accuracy_m,
             detected_vehicle_type, camera_area, approved_vehicle, compliance, observed_at,
+            save_snapshot=bool(approved_vehicle and compliance["status"] in {"VIOLATION", "REVIEW_REQUIRED"}),
         )
-        evidence_compliance = compliance
-        if saved and compliance and compliance.get("status") == "VIOLATION":
-            evidence_compliance = {
-                **compliance,
-                "violation_id": f"VIOL-{recognition['recognition_id']}",
-            }
-        evidence = store.save_evidence(frame, event, recognition,
-            {**plate, "recognition_id": recognition["recognition_id"]},
-            latitude, longitude, detected_vehicle_type, approved_vehicle, evidence_compliance,
-        )
-        plates.append({**enriched_plate, "evidence_id": evidence["evidence_id"], "saved": saved, "reason": reason,
+        evidence_id = ""
+        if saved and approved_vehicle and compliance["status"] in {"VIOLATION", "REVIEW_REQUIRED"}:
+            recognition = store.archive_plate_crop(frame, recognition, plate["bbox"])
+            enriched_plate["plate_crop"] = recognition["plate_crop"]
+            evidence_compliance = compliance
+            if compliance["status"] == "VIOLATION":
+                evidence_compliance = {
+                    **compliance,
+                    "violation_id": f"VIOL-{recognition['recognition_id']}",
+                }
+            evidence = store.save_evidence(frame, event, recognition,
+                {**plate, "recognition_id": recognition["recognition_id"]},
+                latitude, longitude, detected_vehicle_type, approved_vehicle, evidence_compliance,
+            )
+            evidence_id = evidence["evidence_id"]
+        plates.append({**enriched_plate, "evidence_id": evidence_id, "saved": saved, "reason": reason,
                        "government_match": approved_vehicle, "compliance": compliance})
-
-    if vehicles and not raw_plates:
-        store.save_evidence(frame, event,
-            {"recognition_id": "", "timestamp": event["timestamp"]}, {}, latitude, longitude)
     return plates
 
 
@@ -712,6 +746,15 @@ def vehicle_detection_events(limit: int = 100) -> list[dict]:
     return store.latest_vehicle_events(limit)
 
 
+@app.get("/api/model-monitoring")
+def model_monitoring(days: int = 30, camera_id: str = "") -> dict:
+    if days not in {7, 30, 90}:
+        raise HTTPException(400, "days must be 7, 30, or 90")
+    if len(camera_id) > 100:
+        raise HTTPException(400, "camera_id is too long")
+    return model_monitoring_snapshot(store.engine, days, camera_id)
+
+
 @app.get("/api/vehicle-tracks")
 def vehicle_tracks(camera_id: str = "", limit: int = 100) -> list[dict]:
     if not 1 <= limit <= 1000:
@@ -839,7 +882,8 @@ def evidence_records(
     if case_status and case_status.upper() not in EVIDENCE_CASE_STATUSES:
         raise HTTPException(400, "Invalid evidence case status")
     return store.get_evidence_records(
-        query=query, status=status, review_status=review_status, case_status=case_status, limit=limit,
+        query=query, status=status, review_status=review_status, case_status=case_status,
+        limit=limit,
     )
 
 

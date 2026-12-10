@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { DigitalTwin, TwinEvent, TwinReference, TwinVehicle, fetchDigitalTwin, fetchTwinVehicles,
+import { DigitalTwin, MisuseWatch, TwinEvent, TwinReference, TwinVehicle, fetchDigitalTwin, fetchMisuseWatch, fetchTwinVehicles,
   resolveTwinReference, snapshotUrl } from '../api/client';
 import { DutyVerificationPanel } from '../components/DutyVerificationPanel';
 import { MovementTrailPanel } from '../components/MovementTrailPanel';
@@ -60,6 +60,8 @@ export const VehicleProfilePage: React.FC<{ reference?: TwinReference | null }> 
   const [selected, setSelected] = useState<TwinReference | null>(reference || null);
   const resolved = useRef<{ reference: TwinReference; id: number } | null>(null);
   const [profile, setProfile] = useState<DigitalTwin | null>(null);
+  const [watch, setWatch] = useState<MisuseWatch | null>(null);
+  const [watchError, setWatchError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -94,6 +96,9 @@ export const VehicleProfilePage: React.FC<{ reference?: TwinReference | null }> 
     identity.then(id => {
       if (controller.signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
       resolved.current = { reference: selected, id };
+      setWatch(null); setWatchError('');
+      fetchMisuseWatch(id, controller.signal).then(data => { if (!controller.signal.aborted) setWatch(data); })
+        .catch(err => { if (!controller.signal.aborted) setWatchError(err.message); });
       return fetchDigitalTwin(id, params, controller.signal);
     })
       .then(data => { if (!controller.signal.aborted) setProfile(data); })
@@ -161,6 +166,16 @@ export const VehicleProfilePage: React.FC<{ reference?: TwinReference | null }> 
             {[['Sightings', profile.compliance.total_sightings], ['Violations', profile.compliance.total_violations],
               ['Latest risk', profile.risk ? `${profile.risk.score}/100 · ${profile.risk.level}` : 'Not assessed'], ['Open review tasks', profile.open_tasks]]
               .map(([label, amount]) => <div key={label} className={box}><p className="text-xs text-slate-400">{label}</p><p className="font-semibold">{amount}</p></div>)}
+          </div>
+          <div className={box}><h2 className="font-semibold">Predictive misuse watch · next 30 days</h2>
+            {watchError && <p role="alert" className="text-red-300">{watchError}</p>}
+            {!watch && !watchError && <p>Calculating watch signal…</p>}
+            {watch && <><p className="font-semibold">{watch.status.replace(/_/g, ' ')}</p>
+              <p className="text-sm">Confirmed incidents: {watch.recent_incidents}. Distinct incident days: {watch.recent_violation_days} in the recent 30 days; {watch.previous_violation_days} in the preceding 30 days.</p>
+              {watch.signals.map(signal => <p key={signal.code} className="text-sm">{signal.detail}</p>)}
+              <p className="text-xs text-slate-400">{watch.note}</p>
+              {watch.evidence.length > 0 && <p className="text-xs text-slate-400">Supporting incidents: {watch.evidence.map(item => `#${item.incident_id}`).join(', ')}</p>}
+            </>}
           </div>
           <div className={box}><h2 className="font-semibold">Latest sighting</h2>
             {profile.latest_sighting ? <><p>{value(profile.latest_sighting, 'camera_area')} · {date(profile.latest_sighting.observed_at)}</p>

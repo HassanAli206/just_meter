@@ -21,7 +21,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT:-8000}:8000"
     env_file:
       - path: .env
         required: false
@@ -36,6 +36,7 @@ services:
         condition: service_healthy
     volumes:
       - ./data:/app/data
+      - mobile-tunnel-state:/app/mobile-tunnel:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
@@ -64,6 +65,7 @@ services:
       - path: .env
         required: false
     environment:
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-local-demo-signing-secret-change-before-deployment}
       DATABASE_URL: postgresql+psycopg://just_meter:${POSTGRES_PASSWORD:-just-meter-local-demo}@db:5432/just_meter
       ALERT_DELIVERY_ENABLED: ${ALERT_DELIVERY_ENABLED:-false}
     depends_on:
@@ -76,7 +78,9 @@ services:
   mobile-tunnel:
     profiles: [mobile]
     image: node:20-alpine
-    command: sh -c "npx --yes localtunnel --port 8000 --local-host backend"
+    command: sh -c "printf '' > /shared/url.log; npx --yes localtunnel --subdomain ${MOBILE_TUNNEL_SUBDOMAIN:-just-meter-demo-232471} --port 8000 --local-host backend 2>&1 | tee /shared/url.log"
+    volumes:
+      - mobile-tunnel-state:/shared
     depends_on:
       backend:
         condition: service_healthy
@@ -87,7 +91,7 @@ services:
       context: ./whatsapp-bridge
       dockerfile: Dockerfile
     ports:
-      - "5005:5005"
+      - "127.0.0.1:5005:5005"
     volumes:
       - whatsapp-auth:/app/auth_info
     restart: unless-stopped
@@ -95,3 +99,4 @@ services:
 volumes:
   whatsapp-auth:
   postgres-data:
+  mobile-tunnel-state:

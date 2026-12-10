@@ -33,13 +33,13 @@ The `db` and `backend` services should become healthy. Backend startup applies A
 | Service | Default address | Local override |
 |---|---|---|
 | Dashboard | <http://localhost:5173> | `FRONTEND_PORT` in `.env` |
-| API and API docs | <http://localhost:8000>, <http://localhost:8000/docs> | Fixed host port in Compose |
+| API and API docs | <http://localhost:8000>, <http://localhost:8000/docs> | `BACKEND_PORT` in `.env` |
 | PostgreSQL for pgAdmin | `127.0.0.1:5433` | `POSTGRES_PORT` in `.env` |
-| WhatsApp bridge | <http://localhost:5005> | Fixed host port in Compose |
+| WhatsApp bridge | <http://127.0.0.1:5005/status> | Loopback-only host port; pair through the authenticated dashboard |
 
 Use `admin@justmeter.gov` and the `DEMO_ADMIN_PASSWORD` value. Default is `admin123`. Other seeded roles use `transport@justmeter.gov`, `supervisor@justmeter.gov`, and `auditor@justmeter.gov` with their corresponding `.env` passwords. An administrator should assign departments to officer accounts before checking their department data.
 
-If ports 5173 or 5433 are occupied, set `FRONTEND_PORT` or `POSTGRES_PORT` in `.env`, then run `docker compose up -d --build` again. The frontend container still listens on 5173 and PostgreSQL on 5432 internally.
+If ports 8000, 5173 or 5433 are occupied, set `BACKEND_PORT`, `FRONTEND_PORT` or `POSTGRES_PORT` in `.env`, then run `docker compose up -d --build` again. The frontend container still listens on 5173, backend on 8000 and PostgreSQL on 5432 internally. The phone pairing button requires an HTTPS `MOBILE_SCANNER_URL`; a LAN HTTP address does not satisfy phone camera permissions.
 
 ## Optional connections
 
@@ -51,6 +51,8 @@ docker compose logs --tail 50 mobile-tunnel
 ```
 
 Copy its HTTPS URL into `MOBILE_SCANNER_URL` in `.env`, then run `docker compose up -d --force-recreate frontend`. Refresh the dashboard before using **Live Camera → Mobile Camera**. Tunnel URLs can change between starts; update `.env` and recreate the frontend if that happens. Laptop camera scanning works on `localhost` without the tunnel. A public tunnel exposes the backend; change demo passwords and signing secret before using it beyond a controlled demo.
+
+The Mobile Camera button displays a QR code with a short-lived upload token. Scan it with the phone camera and allow browser camera access. If the HTTPS page opens but frame upload fails, check camera registration, the selected area, token expiry, and `docker compose logs --tail 50 backend`. Being on the same Wi-Fi alone does not make an HTTP origin secure for phone camera access.
 
 **Email:** Fill `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` in `.env` only if you need outbound mail. **WhatsApp:** pair the bridge from the app or set `META_WA_PHONE_NUMBER_ID` and `META_WA_ACCESS_TOKEN` for Meta's API. Keep these credentials and the bridge session volume private. External dispatch is an optional workflow and is not needed for local testing.
 

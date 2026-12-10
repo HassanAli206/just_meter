@@ -6,7 +6,7 @@ from sqlalchemy import func, literal, or_, select, union_all
 
 from .db_models import (Challan, ChallanEvent, Department, Detection, DutyReview, DutySlip, Evidence, Recognition, VehicleEvent,
                         RiskAssessment, RiskTask, Sighting, Vehicle,
-                        VehicleAssignment, VimsSource, VimsSyncRun)
+                        VehicleAssignment, VimsSource, VimsSyncRun, ReviewIncident, ReviewIncidentSighting)
 from .db_records import normalized
 from .duty_verification import moment, within
 from .access import scoped_source_records
@@ -17,6 +17,29 @@ def iso(value):
 
 
 class DigitalTwinStore:
+    def vehicle_misuse_watch(self, vehicle_id):
+        from datetime import timedelta
+        from .config import get_local_now
+        from .predictive import misuse_watch
+        now = get_local_now()
+        with self._lock as session:
+            if session.get(Vehicle, vehicle_id) is None:
+                return None
+            rows = list(session.execute(select(ReviewIncident, Sighting).join(
+                ReviewIncidentSighting, ReviewIncidentSighting.incident_id == ReviewIncident.id).join(
+                Sighting, Sighting.id == ReviewIncidentSighting.sighting_id).where(
+                ReviewIncident.vehicle_id == vehicle_id, ReviewIncident.status == "CONFIRMED",
+                Sighting.observed_at >= now - timedelta(days=60),
+                Sighting.observed_at <= now)))
+            incidents = {}
+            for incident, sighting in rows:
+                item = incidents.setdefault(incident.id, {"id": incident.id,
+                    "observed_at": sighting.observed_at, "criteria": set()})
+                if sighting.observed_at < item["observed_at"]:
+                    item["observed_at"] = sighting.observed_at
+                item["criteria"].update(filter(None, str(sighting.payload.get("violation_criteria") or "").split("|")))
+            return misuse_watch(list(incidents.values()), now)
+
     def twin_reference_id(self, *, plate=None, sighting_key=None, evidence_key=None):
         with self._lock as session:
             if sighting_key:

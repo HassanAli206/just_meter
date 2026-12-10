@@ -57,13 +57,13 @@ export const SnapshotModal: React.FC<SnapshotModalProps> = ({ vehicle, isOpen, o
     : '#';
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`Sighting Evidence: ${vehicle.plate_number}`} maxWidth="max-w-3xl">
+    <Modal isOpen={isOpen} onClose={onClose} title={`Sighting: ${vehicle.plate_number}`} maxWidth="max-w-3xl">
       <DutyVerificationPanel duty={vehicle.duty_verification} />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Image with BBox overlay */}
         <div className="lg:col-span-7 flex flex-col items-center">
           <div className="relative w-full rounded-xl overflow-hidden border border-slate-700 bg-black/60 shadow-inner flex items-center justify-center min-h-[280px]">
-            <img
+            {vehicle.image ? <img
               ref={imgRef}
               src={snapshotUrl}
               alt={`Snapshot of ${vehicle.plate_number}`}
@@ -72,12 +72,12 @@ export const SnapshotModal: React.FC<SnapshotModalProps> = ({ vehicle, isOpen, o
                 // fallback if image not yet written
                 (e.target as HTMLImageElement).src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect fill="%231e293b" width="400" height="300"/><text fill="%2394a3b8" x="50%" y="50%" text-anchor="middle" font-family="sans-serif">Snapshot Not Available</text></svg>';
               }}
-            />
+            /> : <p className="text-sm text-slate-400 text-center p-6">No image retained for this routine observation.</p>}
           </div>
 
           <div className="mt-3 w-full flex items-center justify-between text-xs text-slate-400">
-            <span className="font-mono">File: {vehicle.image}</span>
-            {user?.role === 'Administrator' && <a
+            <span className="font-mono">{vehicle.image ? `File: ${vehicle.image}` : 'Metadata only'}</span>
+            {vehicle.image && user?.role === 'Administrator' && <a
               href={snapshotUrl}
               download={vehicle.image}
               target="_blank"
